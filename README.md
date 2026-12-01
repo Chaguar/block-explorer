@@ -30,9 +30,9 @@ Run the full stack (PostgreSQL + combined explorer image) with no source code re
 
 ```bash
 # 1. Download the compose file and the sample config
-curl -fsSL https://raw.githubusercontent.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/main/docker-compose.yaml \
+curl -fsSL https://raw.githubusercontent.com/Chaguar/block-explorer/main/docker-compose.yaml \
   -o docker-compose.yaml
-curl -fsSL https://raw.githubusercontent.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/main/config.docker.yaml \
+curl -fsSL https://raw.githubusercontent.com/Chaguar/block-explorer/main/config.docker.yaml \
   -o config.docker.yaml
 
 # 2. (Optional) Edit config.docker.yaml to point at your sidecar host/port
@@ -54,11 +54,12 @@ See **[Option 2 — Docker Compose](#option-2--docker-compose-recommended-for-pr
 
 ## Docker Images
 
-One combined image is published to the **GitHub Container Registry (GHCR)** on every release tag (`v*`):
+One combined image is published to the **GitHub Container Registry (GHCR)** and **Docker Hub** on every release tag (`v*`):
 
 | Image | Registry | Tags | Contents | Platforms |
 |---|---|---|---|---|
-| `fabric-x-block-explorer` | `ghcr.io/lf-decentralized-trust-labs` | `:<version>` `:latest` | Go backend (:8080) + Next.js UI (:3000) | `linux/amd64`, `linux/arm64`, `linux/s390x` |
+| `block-explorer` | `ghcr.io/chaguar` | `:<version>` `:latest` | Go backend (:8080) + Next.js UI (:3000) | `linux/amd64`, `linux/arm64`, `linux/s390x` |
+| `block-explorer` | `docker.io/lfdtchaguar` | `:<version>` `:latest` | Go backend (:8080) + Next.js UI (:3000) | `linux/amd64`, `linux/arm64`, `linux/s390x` |
 
 The database uses the official `postgres:16-alpine` image — the project does
 not ship a custom database image.
@@ -81,7 +82,7 @@ Always **pin to a specific version tag** in production:
 
 ```yaml
 # docker-compose.yaml — production-safe pin
-image: ghcr.io/lf-decentralized-trust-labs/fabric-x-block-explorer:0.1.0
+image: ghcr.io/chaguar/block-explorer:0.1.0
 ```
 
 Using `:latest` in production means you will automatically pick up every release,
@@ -157,9 +158,9 @@ You must have a running Fabric-X sidecar reachable on your host machine
 
 ```bash
 # 1. Download the compose file and the sample config
-curl -fsSL https://raw.githubusercontent.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/main/docker-compose.yaml \
+curl -fsSL https://raw.githubusercontent.com/Chaguar/block-explorer/main/docker-compose.yaml \
   -o docker-compose.yaml
-curl -fsSL https://raw.githubusercontent.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/main/config.docker.yaml \
+curl -fsSL https://raw.githubusercontent.com/Chaguar/block-explorer/main/config.docker.yaml \
   -o config.docker.yaml
 
 # 2. (Optional) Edit config.docker.yaml — set your sidecar address, credentials, etc.

@@ -76,7 +76,7 @@ func (bw *BlockWriter) WriteProcessedBlock(ctx context.Context, pb *types.Proces
 	q := dbsqlc.New(tx)
 
 	// TxCount = len(pb.Data.Transactions); see ParsedBlockData for what is excluded.
-	if err = q.InsertBlock(ctx, dbsqlc.InsertBlockParams{
+	err = q.InsertBlock(ctx, dbsqlc.InsertBlockParams{
 		BlockNum:           int64(pb.BlockInfo.Number),       //nolint:gosec // block numbers fit in int64
 		TxCount:            int32(len(pb.Data.Transactions)), //nolint:gosec // tx count fits in int32
 		PreviousHash:       pb.BlockInfo.PreviousHash,
@@ -87,7 +87,8 @@ func (bw *BlockWriter) WriteProcessedBlock(ctx context.Context, pb *types.Proces
 		LastConfigIndex:    util.PtrToNullableInt64(pb.BlockInfo.LastConfigIndex),
 		TxStatusCodes:      pb.BlockInfo.TxStatusCodes,
 		CommitHash:         pb.BlockInfo.CommitHash,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 

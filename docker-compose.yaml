@@ -17,7 +17,7 @@
 #   The explorer requires a runtime config file. A ready-to-use sample is
 #   provided at config.docker.yaml in this repository. Copy it before starting:
 #
-#     curl -fsSL https://raw.githubusercontent.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/main/config.docker.yaml \
+#     curl -fsSL https://raw.githubusercontent.com/Chaguar/block-explorer/main/config.docker.yaml \
 #       -o config.docker.yaml
 #
 #   Edit config.docker.yaml to point at your sidecar host/port and (if needed)
@@ -51,7 +51,7 @@ services:
           memory: 256M
 
   explorer:
-    image: ghcr.io/lf-decentralized-trust-labs/fabric-x-block-explorer:latest
+    image: ghcr.io/chaguar/block-explorer:latest
     # Uncomment to build locally from source instead (requires: make build-release):
     # build:
     #   context: .
