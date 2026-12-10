@@ -12,7 +12,7 @@ import (
 
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"github.com/hyperledger/fabric-x-committer/utils/channel"
+	"github.com/Chaguar/committer/utils/channel"
 
 	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/parser"
 	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"

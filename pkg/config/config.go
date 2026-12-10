@@ -12,9 +12,9 @@ import (
 
 	"github.com/cockroachdb/errors"
 
-	"github.com/hyperledger/fabric-x-committer/utils/connection"
-	"github.com/hyperledger/fabric-x-committer/utils/retry"
-	"github.com/hyperledger/fabric-x-committer/utils/statedb"
+	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/common/utils/retry"
+	"github.com/Chaguar/committer/utils/statedb"
 )
 
 // DBConfig holds PostgreSQL connection configuration.

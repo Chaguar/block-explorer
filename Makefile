@@ -5,11 +5,14 @@
 
 DB_CONTAINER_NAME  := sc_test_postgres_unit_tests
 DB_PORT            := 5433
-COMMITTER_MODULE   := github.com/hyperledger/fabric-x-committer
+COMMITTER_MODULE   := github.com/Chaguar/committer
 COMMITTER_VERSION  := $(shell go list -m -f '{{.Version}}' $(COMMITTER_MODULE) 2>/dev/null)
-COMMITTER_SRC      := $(shell go env GOMODCACHE)/$(COMMITTER_MODULE)@$(COMMITTER_VERSION)
+# go env GOMODCACHE stores paths with uppercase letters escaped as "!<lower>" (e.g. "!chaguar").
+# Use 'go list -m -f {{.Dir}}' to get the actual on-disk path instead of constructing it manually.
+COMMITTER_SRC      := $(shell go list -m -f '{{.Dir}}' $(COMMITTER_MODULE) 2>/dev/null)
 COMMITTER_SCRIPTS  := $(COMMITTER_SRC)/scripts
-TEST_NODE_IMAGE    := docker.io/hyperledger/committer-test-node:$(COMMITTER_VERSION)
+# Image tags use no "v" prefix (changed in committer v1.0.8): "1.0.9" not "v1.0.9".
+TEST_NODE_IMAGE    := docker.io/lfdtchaguar/committer-test-node:$(shell echo $(COMMITTER_VERSION) | sed 's/^v//')
 COMPOSE            := $(shell if docker compose version >/dev/null 2>&1; then echo 'docker compose'; elif command -v docker-compose >/dev/null 2>&1; then echo 'docker-compose'; fi)
 PYTHON_CMD         ?= python3
 REST_BASE_URL      ?= http://127.0.0.1:8080
@@ -219,7 +222,7 @@ build-test-node: ## Build the fabric-x-committer all-in-one test node Docker ima
 		cp -r "$(COMMITTER_SRC)/." "$$TMP/"; \
 		chmod -R u+w "$$TMP"; \
 		$(MAKE) -C "$$TMP" build-image-test-node; \
-		docker tag docker.io/hyperledger/committer-test-node:latest $(TEST_NODE_IMAGE); \
+		docker tag docker.io/lfdtchaguar/committer-test-node:latest $(TEST_NODE_IMAGE); \
 		echo "✅ committer-test-node image built and tagged as $(TEST_NODE_IMAGE)"; \
 	fi
 

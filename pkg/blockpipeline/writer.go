@@ -10,7 +10,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hyperledger/fabric-x-committer/utils/channel"
+	"github.com/Chaguar/committer/utils/channel"
 
 	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db"
 	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"

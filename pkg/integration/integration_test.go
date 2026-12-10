@@ -26,23 +26,25 @@ import (
 
 	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/api"
 	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
-	"github.com/hyperledger/fabric-x-committer/utils/connection"
-	"github.com/hyperledger/fabric-x-committer/utils/testdb"
+	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/committer/utils/testdb"
 )
 
 const (
 	testContainerName    = "sc_test_explorer_integration"
 	sidecarContainerPort = "4001"
-	committerModule      = "github.com/hyperledger/fabric-x-committer"
-	testNodeImageBase    = "docker.io/hyperledger/committer-test-node"
+	committerModule      = "github.com/Chaguar/committer"
+	testNodeImageBase    = "docker.io/lfdtchaguar/committer-test-node"
 )
 
-// testNodeImage returns the committer test node image tag that matches the
-// version declared in go.mod, e.g. "docker.io/hyperledger/committer-test-node:v1.0.0-alpha.2".
+// testNodeImage returns the committer test-node image tag that matches the
+// version declared in go.mod, e.g. "docker.io/lfdtchaguar/committer-test-node:1.0.9".
+// Image tags use no "v" prefix (changed in v1.0.8 release).
 // This ensures the integration test always uses the same committer version the
 // module was compiled against.
 func testNodeImage() string {
-	return testNodeImageBase + ":" + committerVersion()
+	// Strip the leading "v" — image tags are "1.0.9", not "v1.0.9".
+	return testNodeImageBase + ":" + strings.TrimPrefix(committerVersion(), "v")
 }
 
 // committerVersion walks up the directory tree to find go.mod and extracts
@@ -189,12 +191,12 @@ func assertJSON(ct *assert.CollectT, url string, dst any) {
 // 11. GET /openapi.yaml
 // 12. GET /docs (Swagger UI)
 //
-//nolint:paralleltest,gocognit,maintidx // integration: 12-subtest coverage justifies complexity.
+//nolint:paralleltest // integration test: sequential by design.
 func TestExplorerWithCommitterTestNode(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	t.Cleanup(cancel)
 
-	// Step 1: start the committer test node container.
+	// Step 1: start the committer test node container (plaintext — no TLS).
 	sidecarPort := startTestNodeContainer(t)
 	t.Logf("committer test node ready — sidecar mapped to host port %s", sidecarPort)
 
@@ -205,7 +207,7 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 	// Step 3: find a free port for the explorer REST server.
 	restPort := freePort(t)
 
-	// Step 4: build the explorer config and start the service in-process.
+	// Step 4: build the explorer config (plaintext sidecar connection) and start in-process.
 	sidecarPortInt := mustParsePort(t, sidecarPort)
 	cfg := &config.Config{
 		DB: config.DBConfig{
@@ -234,6 +236,17 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 			},
 		},
 	}
+
+	startExplorerAndRunSmokeTests(t, ctx, cfg, restPort)
+}
+
+// startExplorerAndRunSmokeTests starts the explorer service in-process with cfg,
+// waits for it to be ready and ingest at least one block, then runs all 12 REST
+// smoke sub-tests against it.  It is shared by the plaintext and TLS test variants.
+//
+//nolint:paralleltest,gocognit,maintidx // integration: 12-subtest coverage justifies complexity.
+func startExplorerAndRunSmokeTests(t *testing.T, ctx context.Context, cfg *config.Config, restPort int) {
+	t.Helper()
 
 	svc := api.New(cfg)
 	go func() {
