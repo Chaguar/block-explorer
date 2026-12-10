@@ -16,7 +16,7 @@ import (
 
 	"github.com/Chaguar/committer/utils/testdb"
 
-	dbsqlc "github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db/sqlc"
+	dbsqlc "github.com/Chaguar/block-explorer/pkg/db/sqlc"
 )
 
 // DatabaseTestEnv provides a test database environment.

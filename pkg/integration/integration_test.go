@@ -24,8 +24,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/modfile"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/api"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
+	"github.com/Chaguar/block-explorer/pkg/api"
+	"github.com/Chaguar/block-explorer/pkg/config"
 	"github.com/Chaguar/committer/utils/connection"
 	"github.com/Chaguar/committer/utils/testdb"
 )

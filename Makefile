@@ -25,7 +25,7 @@ WAIT_SLEEP_SECS    ?= 2
 # The override allows CI or a developer to pin a specific value: make build VERSION=0.2.0
 VERSION            ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//' || cat VERSION)
 BINARY             := ./bin/explorer
-CLI_PKG            := github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/cli
+CLI_PKG            := github.com/Chaguar/block-explorer/pkg/cli
 LD_FLAGS           := -ldflags "-X $(CLI_PKG).Version=$(VERSION)"
 RELEASE_DIR        := release
 RELEASE_ARCHES     := amd64 arm64 s390x

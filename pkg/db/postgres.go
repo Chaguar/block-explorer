@@ -17,7 +17,7 @@ import (
 	retrypkg "github.com/Chaguar/common/utils/retry"
 	"github.com/Chaguar/committer/utils/statedb"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
+	"github.com/Chaguar/block-explorer/pkg/config"
 )
 
 // Config holds PostgreSQL connection configuration.

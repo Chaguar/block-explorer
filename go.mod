@@ -1,4 +1,4 @@
-module github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer
+module github.com/Chaguar/block-explorer
 
 go 1.27.3
 

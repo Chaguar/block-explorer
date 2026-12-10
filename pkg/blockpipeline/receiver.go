@@ -12,7 +12,7 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/Chaguar/committer/utils/channel"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/sidecarstream"
+	"github.com/Chaguar/block-explorer/pkg/sidecarstream"
 )
 
 // blockReceiver runs one streaming session: it drives Deliver and forwards every

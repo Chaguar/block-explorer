@@ -151,7 +151,7 @@ formatters:
     goimports:
       local-prefixes:
         - github.com/hyperledger
-        - github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer
+        - github.com/Chaguar/block-explorer
   exclusions:
     generated: lax
 output:

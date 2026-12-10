@@ -16,8 +16,8 @@ import (
 
 	"github.com/Chaguar/common/api/committerpb"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/util"
+	"github.com/Chaguar/block-explorer/pkg/types"
+	"github.com/Chaguar/block-explorer/pkg/util"
 )
 
 const testNamespace = "mycc"

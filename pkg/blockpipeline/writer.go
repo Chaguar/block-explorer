@@ -12,8 +12,8 @@ import (
 
 	"github.com/Chaguar/committer/utils/channel"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"
+	"github.com/Chaguar/block-explorer/pkg/db"
+	"github.com/Chaguar/block-explorer/pkg/types"
 )
 
 // blockWriter persists processed blocks to the database.

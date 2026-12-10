@@ -18,11 +18,11 @@ import (
 
 	"github.com/Chaguar/committer/utils/channel"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/blockpipeline"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db"
-	dbsqlc "github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db/sqlc"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/sidecarstream"
+	"github.com/Chaguar/block-explorer/pkg/blockpipeline"
+	"github.com/Chaguar/block-explorer/pkg/config"
+	"github.com/Chaguar/block-explorer/pkg/db"
+	dbsqlc "github.com/Chaguar/block-explorer/pkg/db/sqlc"
+	"github.com/Chaguar/block-explorer/pkg/sidecarstream"
 )
 
 // Service serves the block explorer REST API.

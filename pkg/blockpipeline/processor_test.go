@@ -17,7 +17,7 @@ import (
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/Chaguar/committer/utils/channel"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"
+	"github.com/Chaguar/block-explorer/pkg/types"
 )
 
 // validBlock builds a minimal valid Block proto for parsing.

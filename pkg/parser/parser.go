@@ -23,7 +23,7 @@ import (
 	"github.com/Chaguar/common/api/committerpb"
 	"github.com/Chaguar/common/api/msppb"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"
+	"github.com/Chaguar/block-explorer/pkg/types"
 )
 
 var logger = flogging.MustGetLogger("parser")

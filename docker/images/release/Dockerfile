@@ -68,9 +68,9 @@ LABEL org.opencontainers.image.created="${CREATED}" \
       org.opencontainers.image.description="Hyperledger Fabric-X Block Explorer — backend + UI." \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.revision="${REVISION}" \
-      org.opencontainers.image.source="https://github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer" \
+      org.opencontainers.image.source="https://github.com/Chaguar/block-explorer" \
       org.opencontainers.image.title="fabric-x-block-explorer" \
-      org.opencontainers.image.url="https://github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer" \
+      org.opencontainers.image.url="https://github.com/Chaguar/block-explorer" \
       org.opencontainers.image.version="${VERSION}"
 
 EXPOSE 8080 3000

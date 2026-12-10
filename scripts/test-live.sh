@@ -126,7 +126,7 @@ EXPLORER_URL="http://127.0.0.1:${EXPLORER_REST_PORT}"
 # 1. Build explorer binary
 if [[ "$BUILD" == "true" ]]; then
   log "Building explorer..."
-  go build -ldflags "-X github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/cli.Version=live-test" \
+  go build -ldflags "-X github.com/Chaguar/block-explorer/pkg/cli.Version=live-test" \
     -o /tmp/fx-explorer ./cmd/explorer/ || die "go build failed"
 fi
 EXPLORER_BIN=/tmp/fx-explorer

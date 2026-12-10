@@ -17,7 +17,7 @@ import (
 	"github.com/Chaguar/committer/utils/connection"
 	"github.com/Chaguar/committer/utils/delivercommitter"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
+	"github.com/Chaguar/block-explorer/pkg/config"
 )
 
 var logger = flogging.MustGetLogger("sidecarstream")
