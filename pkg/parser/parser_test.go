@@ -11,9 +11,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/Chaguar/committer/utils/serialization"
 	"github.com/Chaguar/common/api/applicationpb"
 	"github.com/Chaguar/common/api/committerpb"

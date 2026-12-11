@@ -12,11 +12,11 @@ import (
 	"encoding/json"
 
 	"github.com/cockroachdb/errors"
-	"google.golang.org/protobuf/proto"
-
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
+	"google.golang.org/protobuf/proto"
+
 	"github.com/Chaguar/committer/service/sidecar"
 	"github.com/Chaguar/committer/utils/serialization"
 	"github.com/Chaguar/common/api/applicationpb"

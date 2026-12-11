@@ -119,7 +119,7 @@ func TestExplorerWithCommitterTestNodeTLS(t *testing.T) {
 				},
 			}
 
-			startExplorerAndRunSmokeTests(t, ctx, cfg, restPort)
+			startExplorerAndRunSmokeTests(ctx, t, cfg, restPort)
 		})
 	}
 }
@@ -164,11 +164,12 @@ func startTestNodeContainerWithTLS(t *testing.T, tlsMode string) (sidecarHostPor
 		"-e", "SC_LOADGEN_ORDERER_CLIENT_ORDERER_TLS_MODE=" + tlsMode,
 	}
 
-	baseArgs := []string{
+	baseArgs := make([]string, 0, 6+len(tlsEnv))
+	baseArgs = append(baseArgs,
 		"run", "-d",
 		"--name", name,
-		"-p", "127.0.0.1::" + sidecarContainerPort,
-	}
+		"-p", loopbackAddr+"::"+sidecarContainerPort,
+	)
 	args := append(baseArgs, tlsEnv...)
 	args = append(args, testNodeImage(), "run", "db", "committer", "orderer", "loadgen")
 
@@ -308,23 +309,25 @@ func TestExplorerTLSWrongCA(t *testing.T) {
 	// handshake will fail and no blocks must be ingested.
 	svc := api.New(cfg)
 	go func() {
-		_ = svc.Run(ctx) //nolint:errcheck // expected to fail to connect
+		_ = svc.Run(ctx)
 	}()
 	require.True(t, svc.WaitForReady(ctx), "explorer service did not become ready")
 
 	// Assert height stays at 0 for 30 s.
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/blocks/height", restPort)) //nolint:noctx
+		resp, err := http.Get(fmt.Sprintf("http://%s:%d/blocks/height", loopbackAddr, restPort)) //nolint:noctx
 		if err == nil {
-			defer resp.Body.Close() //nolint:errcheck
-			if resp.StatusCode == http.StatusOK {
-				var body blockHeightBody
-				if json.NewDecoder(resp.Body).Decode(&body) == nil {
-					require.Zero(t, body.Height,
-						"explorer ingested blocks despite wrong CA cert — TLS verification not enforced")
+			func() {
+				defer resp.Body.Close() //nolint:errcheck
+				if resp.StatusCode == http.StatusOK {
+					var body blockHeightBody
+					if json.NewDecoder(resp.Body).Decode(&body) == nil {
+						require.Zero(t, body.Height,
+							"explorer ingested blocks despite wrong CA cert — TLS verification not enforced")
+					}
 				}
-			}
+			}()
 		}
 		time.Sleep(2 * time.Second)
 	}
@@ -373,23 +376,25 @@ func TestExplorerPlaintextAgainstTLSSidecar(t *testing.T) {
 
 	svc := api.New(cfg)
 	go func() {
-		_ = svc.Run(ctx) //nolint:errcheck // expected to fail to stream
+		_ = svc.Run(ctx)
 	}()
 	require.True(t, svc.WaitForReady(ctx), "explorer service did not become ready")
 
 	// Must not ingest any blocks — the sidecar will reject the plaintext connection.
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/blocks/height", restPort)) //nolint:noctx
+		resp, err := http.Get(fmt.Sprintf("http://%s:%d/blocks/height", loopbackAddr, restPort)) //nolint:noctx
 		if err == nil {
-			defer resp.Body.Close() //nolint:errcheck
-			if resp.StatusCode == http.StatusOK {
-				var body blockHeightBody
-				if json.NewDecoder(resp.Body).Decode(&body) == nil {
-					require.Zero(t, body.Height,
-						"explorer ingested blocks despite mode:none against TLS sidecar — plaintext not rejected")
+			func() {
+				defer resp.Body.Close() //nolint:errcheck
+				if resp.StatusCode == http.StatusOK {
+					var body blockHeightBody
+					if json.NewDecoder(resp.Body).Decode(&body) == nil {
+						require.Zero(t, body.Height,
+							"explorer ingested blocks despite mode:none against TLS sidecar — plaintext not rejected")
+					}
 				}
-			}
+			}()
 		}
 		time.Sleep(2 * time.Second)
 	}

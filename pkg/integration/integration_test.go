@@ -239,7 +239,7 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 		},
 	}
 
-	startExplorerAndRunSmokeTests(t, ctx, cfg, restPort)
+	startExplorerAndRunSmokeTests(ctx, t, cfg, restPort)
 }
 
 // startExplorerAndRunSmokeTests starts the explorer service in-process with cfg,
@@ -247,7 +247,7 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 // smoke sub-tests against it.  It is shared by the plaintext and TLS test variants.
 //
 //nolint:gocognit,maintidx // integration: 12-subtest coverage justifies complexity.
-func startExplorerAndRunSmokeTests(t *testing.T, ctx context.Context, cfg *config.Config, restPort int) {
+func startExplorerAndRunSmokeTests(ctx context.Context, t *testing.T, cfg *config.Config, restPort int) {
 	t.Helper()
 
 	svc := api.New(cfg)
