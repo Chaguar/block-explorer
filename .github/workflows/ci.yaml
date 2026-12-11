@@ -95,8 +95,8 @@ jobs:
       - name: Check committer test node image availability
         id: check_image
         run: |
-          COMMITTER_VERSION=$(go list -m -f '{{.Version}}' github.com/hyperledger/fabric-x-committer)
-          IMAGE="docker.io/hyperledger/committer-test-node:${COMMITTER_VERSION}"
+          COMMITTER_VERSION=$(go list -m -f '{{.Version}}' github.com/Chaguar/committer | sed 's/^v//')
+          IMAGE="docker.io/lfdtchaguar/committer-test-node:${COMMITTER_VERSION}"
           echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
           if docker pull "${IMAGE}" 2>/dev/null; then
             echo "available=true" >> "$GITHUB_OUTPUT"

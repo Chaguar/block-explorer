@@ -5,13 +5,18 @@
 # test-live.sh — Spin up committer-test-node + explorer Postgres, run the
 # explorer binary against them, then smoke-test every REST endpoint.
 #
-# The committer-test-node uses the current loadgen schema in scripts/loadgen-config.yaml.
-#
 # Usage:
-#   ./scripts/test-live.sh                # run everything
-#   ./scripts/test-live.sh --no-build     # skip 'go build'
-#   ./scripts/test-live.sh --keep         # keep containers running after tests
-#   ./scripts/test-live.sh --down         # just tear down containers and exit
+#   ./scripts/test-live.sh                          # run everything (TLS mode: none)
+#   ./scripts/test-live.sh --tls-mode tls           # one-way TLS
+#   ./scripts/test-live.sh --tls-mode mtls          # mutual TLS
+#   ./scripts/test-live.sh --no-build               # skip 'go build'
+#   ./scripts/test-live.sh --keep                   # keep stack running; writes ui/.env.local
+#   ./scripts/test-live.sh --down                   # tear down and exit
+#
+# --tls-mode sets ALL committer internal services to the same mode.
+# ⚠️  Setting only SC_SIDECAR_SERVER_TLS_MODE while leaving others on 'none'
+#     causes the loadgen to stall after 1-2 blocks (its internal connections
+#     also need TLS). Always use --tls-mode to set everything consistently.
 
 set -uo pipefail
 
@@ -25,9 +30,9 @@ EXPLORER_LOG="/tmp/fx-explorer-live.log"
 CFG_FILE="/tmp/fx-explorer-live.yaml"
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-COMMITTER_MODULE="github.com/hyperledger/fabric-x-committer"
-COMMITTER_VERSION="$(cd "$PROJECT_ROOT" && go list -m -f '{{.Version}}' "$COMMITTER_MODULE")"
-COMMITTER_IMAGE="docker.io/hyperledger/committer-test-node:${COMMITTER_VERSION}"
+COMMITTER_MODULE="github.com/Chaguar/committer"
+COMMITTER_VERSION="$(cd "$PROJECT_ROOT" && go list -m -f '{{.Version}}' "$COMMITTER_MODULE" | sed 's/^v//')"
+COMMITTER_IMAGE="docker.io/lfdtchaguar/committer-test-node:${COMMITTER_VERSION}"
 POSTGRES_IMAGE="postgres:16-alpine"
 
 PG_HOST_PORT=15432
@@ -76,6 +81,27 @@ wait_tcp() {
   log "$host:$port is up."
 }
 
+# wait_tls: wait until a TLS handshake succeeds (requires openssl).
+# Falls back to wait_tcp if openssl is not available.
+wait_tls() {
+  local host=$1 port=$2 ca_cert=${3:-""} timeout=${4:-180}
+  if ! command -v openssl >/dev/null 2>&1; then
+    log "openssl not found — falling back to TCP check for $host:$port"
+    wait_tcp "$host" "$port" "$timeout"
+    return
+  fi
+  log "Waiting for TLS handshake on $host:$port (up to ${timeout}s)..."
+  local i=0
+  local openssl_args=(-connect "${host}:${port}" -verify_return_error)
+  [[ -n "$ca_cert" ]] && openssl_args+=(-CAfile "$ca_cert")
+  while ! echo "" | openssl s_client "${openssl_args[@]}" >/dev/null 2>&1; do
+    sleep 2
+    i=$((i+2))
+    [[ $i -ge $timeout ]] && { log "ERROR: TLS handshake on $host:$port failed after ${timeout}s"; return 1; }
+  done
+  log "$host:$port TLS handshake succeeded."
+}
+
 wait_http() {
   local url=$1 timeout=${2:-120}
   log "Waiting for HTTP $url (up to ${timeout}s)..."
@@ -106,12 +132,22 @@ wait_height_gt0() {
 # ── argument handling ─────────────────────────────────────────────────────────
 BUILD=true
 KEEP=false
-for arg in "$@"; do
-  case $arg in
-    --no-build)     BUILD=false ;;
-    --down)         teardown; exit 0 ;;
-    --keep)         KEEP=true ;;
+TLS_MODE=none
+args=("$@")
+i=0
+while [[ $i -lt ${#args[@]} ]]; do
+  case "${args[$i]}" in
+    --no-build)   BUILD=false ;;
+    --down)       teardown; exit 0 ;;
+    --keep)       KEEP=true ;;
+    --tls-mode)
+      i=$((i+1))
+      TLS_MODE="${args[$i]}"
+      [[ "$TLS_MODE" == "none" || "$TLS_MODE" == "tls" || "$TLS_MODE" == "mtls" ]] \
+        || die "--tls-mode must be one of: none, tls, mtls"
+      ;;
   esac
+  i=$((i+1))
 done
 
 # ── main ──────────────────────────────────────────────────────────────────────
@@ -126,7 +162,7 @@ EXPLORER_URL="http://127.0.0.1:${EXPLORER_REST_PORT}"
 # 1. Build explorer binary
 if [[ "$BUILD" == "true" ]]; then
   log "Building explorer..."
-  go build -ldflags "-X github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/cli.Version=live-test" \
+  go build -ldflags "-X github.com/Chaguar/block-explorer/pkg/cli.Version=live-test" \
     -o /tmp/fx-explorer ./cmd/explorer/ || die "go build failed"
 fi
 EXPLORER_BIN=/tmp/fx-explorer
@@ -157,53 +193,81 @@ docker run -d --name "$POSTGRES_CONTAINER" \
   "$POSTGRES_IMAGE" >/dev/null
 wait_tcp 127.0.0.1 "$PG_HOST_PORT" 60 || die "Postgres not ready"
 
-# 4. Start committer-test-node with custom loadgen config
-log "Starting committer-test-node ($COMMITTER_IMAGE)..."
-# Copy custom loadgen config into container
-CUSTOM_CONFIG="$(cd "$(dirname "$0")" && pwd)/loadgen-config.yaml"
-if [[ ! -f "$CUSTOM_CONFIG" ]]; then
-  die "Custom loadgen config not found: $CUSTOM_CONFIG"
-fi
+# 4. Start committer-test-node — all services use $TLS_MODE
+log "Starting committer-test-node ($COMMITTER_IMAGE) with TLS mode: $TLS_MODE..."
 
 docker run -d --name "$COMMITTER_CONTAINER" \
-  -e SC_COORDINATOR_SERVER_TLS_MODE=none \
-  -e SC_COORDINATOR_VERIFIER_TLS_MODE=none \
-  -e SC_COORDINATOR_VALIDATOR_COMMITTER_TLS_MODE=none \
-  -e SC_COORDINATOR_MONITORING_TLS_MODE=none \
-  -e SC_QUERY_SERVER_TLS_MODE=none \
-  -e SC_QUERY_MONITORING_TLS_MODE=none \
-  -e SC_SIDECAR_SERVER_TLS_MODE=none \
-  -e SC_SIDECAR_MONITORING_TLS_MODE=none \
-  -e SC_SIDECAR_COMMITTER_TLS_MODE=none \
-  -e SC_VC_SERVER_TLS_MODE=none \
-  -e SC_VC_MONITORING_TLS_MODE=none \
-  -e SC_VERIFIER_SERVER_TLS_MODE=none \
-  -e SC_SIDECAR_ORDERER_TLS_MODE=none \
-  -e SC_VERIFIER_MONITORING_TLS_MODE=none \
-  -e SC_SIDECAR_ORDERER_CONNECTION_TLS_MODE=none \
-  -e SC_ORDERER_SERVER_TLS_MODE=none \
-  -e SC_LOADGEN_SERVER_TLS_MODE=none \
-  -e SC_LOADGEN_MONITORING_TLS_MODE=none \
-  -e SC_LOADGEN_ORDERER_CLIENT_SIDECAR_CLIENT_TLS_MODE=none \
-  -e SC_LOADGEN_ORDERER_CLIENT_ORDERER_TLS_MODE=none \
-  -v "$CUSTOM_CONFIG:/root/config/loadgen.yaml:ro" \
+  -e SC_COORDINATOR_SERVER_TLS_MODE="$TLS_MODE" \
+  -e SC_COORDINATOR_VERIFIER_TLS_MODE="$TLS_MODE" \
+  -e SC_COORDINATOR_VALIDATOR_COMMITTER_TLS_MODE="$TLS_MODE" \
+  -e SC_COORDINATOR_MONITORING_TLS_MODE="$TLS_MODE" \
+  -e SC_QUERY_SERVER_TLS_MODE="$TLS_MODE" \
+  -e SC_QUERY_MONITORING_TLS_MODE="$TLS_MODE" \
+  -e SC_SIDECAR_SERVER_TLS_MODE="$TLS_MODE" \
+  -e SC_SIDECAR_MONITORING_TLS_MODE="$TLS_MODE" \
+  -e SC_SIDECAR_COMMITTER_TLS_MODE="$TLS_MODE" \
+  -e SC_VC_SERVER_TLS_MODE="$TLS_MODE" \
+  -e SC_VC_MONITORING_TLS_MODE="$TLS_MODE" \
+  -e SC_VERIFIER_SERVER_TLS_MODE="$TLS_MODE" \
+  -e SC_SIDECAR_ORDERER_TLS_MODE="$TLS_MODE" \
+  -e SC_VERIFIER_MONITORING_TLS_MODE="$TLS_MODE" \
+  -e SC_SIDECAR_ORDERER_CONNECTION_TLS_MODE="$TLS_MODE" \
+  -e SC_ORDERER_SERVER_TLS_MODE="$TLS_MODE" \
+  -e SC_LOADGEN_SERVER_TLS_MODE="$TLS_MODE" \
+  -e SC_LOADGEN_MONITORING_TLS_MODE="$TLS_MODE" \
+  -e SC_LOADGEN_ORDERER_CLIENT_SIDECAR_CLIENT_TLS_MODE="$TLS_MODE" \
+  -e SC_LOADGEN_ORDERER_CLIENT_ORDERER_TLS_MODE="$TLS_MODE" \
   -p "127.0.0.1::${SIDECAR_CONTAINER_PORT}/tcp" \
   "$COMMITTER_IMAGE" \
   run db committer orderer loadgen >/dev/null
 
-log "Custom loadgen config mounted from: $CUSTOM_CONFIG"
-
 # 5. Discover sidecar host port
 log "Discovering sidecar host port..."
-sleep 3
+# Give the container a moment to register its port mappings before inspecting.
+# TLS boot takes longer — the sidecar must load its certificates before it can
+# accept connections, so we wait a bit more.
+sleep 8
 SIDECAR_HOST_PORT=$(docker inspect "$COMMITTER_CONTAINER" \
   --format "{{(index (index .NetworkSettings.Ports \"${SIDECAR_CONTAINER_PORT}/tcp\") 0).HostPort}}")
 log "Sidecar mapped to host port: $SIDECAR_HOST_PORT"
 
-wait_tcp 127.0.0.1 "$SIDECAR_HOST_PORT" 180 || die "Sidecar not ready"
+# 6. Extract TLS certs from container (tls / mtls only) and write explorer config
+TLS_CERT_DIR="/tmp/fx-live-tls-certs"
+TLS_YAML_BLOCK="    tls:
+      mode: none"
 
-# 6. Write explorer config
-log "Writing explorer config to $CFG_FILE..."
+if [[ "$TLS_MODE" == "tls" || "$TLS_MODE" == "mtls" ]]; then
+  log "Extracting TLS certificates from container (mode: $TLS_MODE)..."
+  mkdir -p "$TLS_CERT_DIR"
+  PEER_TLS_DIR="/root/artifacts/peerOrganizations/peer-org-0.com/users/client@peer-org-0.com/tls"
+  docker cp "${COMMITTER_CONTAINER}:${PEER_TLS_DIR}/ca.crt"     "${TLS_CERT_DIR}/ca.crt"
+  docker cp "${COMMITTER_CONTAINER}:${PEER_TLS_DIR}/client.crt" "${TLS_CERT_DIR}/client.crt"
+  docker cp "${COMMITTER_CONTAINER}:${PEER_TLS_DIR}/client.key" "${TLS_CERT_DIR}/client.key"
+  log "Certs saved to $TLS_CERT_DIR"
+
+  if [[ "$TLS_MODE" == "tls" ]]; then
+    TLS_YAML_BLOCK="    tls:
+      mode: tls
+      ca-cert-paths:
+        - ${TLS_CERT_DIR}/ca.crt"
+  else
+    TLS_YAML_BLOCK="    tls:
+      mode: mtls
+      ca-cert-paths:
+        - ${TLS_CERT_DIR}/ca.crt
+      cert-path: ${TLS_CERT_DIR}/client.crt
+      key-path:  ${TLS_CERT_DIR}/client.key"
+  fi
+fi
+
+# Wait for sidecar to be ready — use TLS handshake check for tls/mtls, plain TCP for none.
+if [[ "$TLS_MODE" == "tls" || "$TLS_MODE" == "mtls" ]]; then
+  wait_tls 127.0.0.1 "$SIDECAR_HOST_PORT" "${TLS_CERT_DIR}/ca.crt" 180 || die "Sidecar TLS not ready"
+else
+  wait_tcp 127.0.0.1 "$SIDECAR_HOST_PORT" 180 || die "Sidecar not ready"
+fi
+
+log "Writing explorer config to $CFG_FILE (sidecar TLS mode: $TLS_MODE)..."
 cat > "$CFG_FILE" <<YAML
 database:
   endpoints:
@@ -219,8 +283,7 @@ sidecar:
     endpoint:
       host: 127.0.0.1
       port: ${SIDECAR_HOST_PORT}
-    tls:
-      mode: none
+${TLS_YAML_BLOCK}
   start_block: 0
 
 buffer:
@@ -250,8 +313,6 @@ wait_http "${EXPLORER_URL}/blocks/height" 120 || die "Explorer REST not ready"
 # 8. Wait for at least 1 application block (height > 0)
 HEIGHT=$(wait_height_gt0 300) || die "No application blocks arrived"
 
-# Loadgen configuration is provided by the mounted config file.
-log "Loadgen is configured according to loadgen-config.yaml"
 log "Waiting for transactions to be generated and ingested..."
 sleep 5
 
@@ -486,4 +547,26 @@ if [[ $FAIL -gt 0 ]]; then
   tail -30 "$EXPLORER_LOG"
   exit 1
 fi
+
+# ── Write ui/.env.local so the Next.js dev server proxies to the right port ──
+# Only written when --keep is used (stack stays running for UI dev).
+if [[ "$KEEP" == "true" ]]; then
+  UI_ENV_LOCAL="${PROJECT_ROOT}/ui/.env.local"
+  BACKEND_URL="http://localhost:${EXPLORER_REST_PORT}"
+  cat > "$UI_ENV_LOCAL" <<ENV
+BACKEND_URL=${BACKEND_URL}
+NEXT_PUBLIC_BACKEND_DISPLAY_URL=${BACKEND_URL}
+ENV
+  log "Wrote ${UI_ENV_LOCAL} → BACKEND_URL=${BACKEND_URL}"
+  echo ""
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+  echo "  Stack is live (TLS mode: ${TLS_MODE})"
+  echo "  REST API  → ${EXPLORER_URL}"
+  echo "  Swagger   → ${EXPLORER_URL}/docs"
+  echo "  UI        → run 'make ui-dev' or 'cd ui && npm run dev'"
+  echo "             then open http://localhost:3000"
+  echo "  Stop      → bash scripts/test-live.sh --down"
+  echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+fi
+
 exit 0

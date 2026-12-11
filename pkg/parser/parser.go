@@ -12,18 +12,18 @@ import (
 	"encoding/json"
 
 	"github.com/cockroachdb/errors"
-	"google.golang.org/protobuf/proto"
-
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
-	"github.com/hyperledger/fabric-x-committer/service/sidecar"
-	"github.com/hyperledger/fabric-x-committer/utils/serialization"
-	"github.com/hyperledger/fabric-x-common/api/applicationpb"
-	"github.com/hyperledger/fabric-x-common/api/committerpb"
-	"github.com/hyperledger/fabric-x-common/api/msppb"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"
+	"github.com/Chaguar/committer/service/sidecar"
+	"github.com/Chaguar/committer/utils/serialization"
+	"github.com/Chaguar/common/api/applicationpb"
+	"github.com/Chaguar/common/api/committerpb"
+	"github.com/Chaguar/common/api/msppb"
+
+	"github.com/Chaguar/block-explorer/pkg/types"
 )
 
 var logger = flogging.MustGetLogger("parser")

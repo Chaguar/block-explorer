@@ -12,8 +12,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/api"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
+	"github.com/Chaguar/block-explorer/pkg/api"
+	"github.com/Chaguar/block-explorer/pkg/config"
 )
 
 const explorerName = "Block Explorer"

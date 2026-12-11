@@ -13,9 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-var (
-	ErrBatchAlreadyClosed = errors.New("batch already closed")
-)
+var ErrBatchAlreadyClosed = errors.New("batch already closed")
 
 const insertBlindWrite = `-- name: InsertBlindWrite :batchexec
 INSERT INTO tx_blind_writes (block_num, tx_num, ns_id, seq_num, key, value)

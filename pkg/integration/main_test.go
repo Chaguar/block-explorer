@@ -23,7 +23,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/hyperledger/fabric-x-committer/utils/testdb"
+	"github.com/Chaguar/committer/utils/testdb"
 )
 
 // TestMain configures the shared test environment before any test runs.

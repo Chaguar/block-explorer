@@ -12,9 +12,9 @@ import (
 
 	"github.com/cockroachdb/errors"
 
-	"github.com/hyperledger/fabric-x-committer/utils/connection"
-	"github.com/hyperledger/fabric-x-committer/utils/retry"
-	"github.com/hyperledger/fabric-x-committer/utils/statedb"
+	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/committer/utils/statedb"
+	"github.com/Chaguar/common/utils/retry"
 )
 
 // DBConfig holds PostgreSQL connection configuration.
@@ -173,7 +173,34 @@ func (s *SidecarConfig) validate() error {
 	if err := validatePort(s.Connection.Endpoint.Port, "sidecar endpoint"); err != nil {
 		return err
 	}
-	return validateTLSMode(s.Connection.TLS.Mode)
+	if err := validateTLSMode(s.Connection.TLS.Mode); err != nil {
+		return err
+	}
+	return validateTLSCerts(s.Connection.TLS)
+}
+
+// validateTLSCerts checks that the certificate fields required by each TLS
+// mode are actually provided.
+func validateTLSCerts(tls connection.TLSConfig) error {
+	switch tls.Mode {
+	case connection.OneSideTLSMode:
+		if len(tls.CACertPaths) == 0 {
+			return errors.New("sidecar TLS mode \"tls\" requires at least one ca-cert-paths entry")
+		}
+	case connection.MutualTLSMode:
+		if len(tls.CACertPaths) == 0 {
+			return errors.New("sidecar TLS mode \"mtls\" requires at least one ca-cert-paths entry")
+		}
+		if tls.CertPath == "" {
+			return errors.New("sidecar TLS mode \"mtls\" requires cert-path")
+		}
+		if tls.KeyPath == "" {
+			return errors.New("sidecar TLS mode \"mtls\" requires key-path")
+		}
+	default:
+		// none / empty string — no cert validation required.
+	}
+	return nil
 }
 
 // validatePort returns an error if port is outside the valid TCP range.

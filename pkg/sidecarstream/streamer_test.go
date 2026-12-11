@@ -15,10 +15,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"github.com/hyperledger/fabric-x-committer/utils/channel"
-	"github.com/hyperledger/fabric-x-committer/utils/connection"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
+	"github.com/Chaguar/committer/utils/channel"
+	"github.com/Chaguar/committer/utils/connection"
+
+	"github.com/Chaguar/block-explorer/pkg/config"
 )
 
 // localSidecarCfg returns a SidecarConfig pointing at localhost:7052.

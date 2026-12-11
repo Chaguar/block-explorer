@@ -5,9 +5,9 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-COMMITTER_MODULE="github.com/hyperledger/fabric-x-committer"
-COMMITTER_VERSION="$(cd "$PROJECT_ROOT" && go list -m -f '{{.Version}}' "$COMMITTER_MODULE")"
-COMMITTER_IMAGE="docker.io/hyperledger/committer-test-node:${COMMITTER_VERSION}"
+COMMITTER_MODULE="github.com/Chaguar/committer"
+COMMITTER_VERSION="$(cd "$PROJECT_ROOT" && go list -m -f '{{.Version}}' "$COMMITTER_MODULE" | sed 's/^v//')"
+COMMITTER_IMAGE="docker.io/lfdtchaguar/committer-test-node:${COMMITTER_VERSION}"
 CONFIG_FILE="$SCRIPT_DIR/loadgen-config.yaml"
 
 echo "=== Fabric-X Block Explorer - Test Data Generator ==="

@@ -10,16 +10,16 @@ import (
 	"context"
 
 	"github.com/cockroachdb/errors"
+	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
-	"github.com/hyperledger/fabric-x-committer/utils/channel"
+	"github.com/Chaguar/committer/utils/channel"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/sidecarstream"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"
+	"github.com/Chaguar/block-explorer/pkg/config"
+	"github.com/Chaguar/block-explorer/pkg/db"
+	"github.com/Chaguar/block-explorer/pkg/sidecarstream"
+	"github.com/Chaguar/block-explorer/pkg/types"
 )
 
 // Service orchestrates the block-processing pipeline:
