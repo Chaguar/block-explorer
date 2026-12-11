@@ -253,13 +253,11 @@ func buildSidecarTLSConfig(t *testing.T, artifactsDir, mode string) connection.T
 }
 
 // TestExplorerTLSWrongCA verifies that the explorer fails to connect when it
-// is given a CA certificate that did not issue the sidecar's server certificate
-// (gap 1 — wrong CA cert).
+// is given a CA certificate that did not issue the sidecar's server certificate.
 //
-// The sidecar is started in one-way TLS mode. The explorer is given a
-// self-signed "untrusted" CA cert (the orderer org's TLS CA) that is unrelated
-// to the sidecar's cert. The explorer must fail to stream blocks, not hang
-// indefinitely.
+// The sidecar is started in one-way TLS mode. The explorer is given the
+// orderer org's TLS CA instead of the peer org's TLS CA — an unrelated CA.
+// The explorer must not ingest any blocks; the TLS handshake must be rejected.
 //
 //nolint:paralleltest // integration test: sequential by design.
 func TestExplorerTLSWrongCA(t *testing.T) {
@@ -306,15 +304,15 @@ func TestExplorerTLSWrongCA(t *testing.T) {
 		},
 	}
 
-	// The explorer service must start (config is structurally valid) …
+	// The config is structurally valid so the service starts, but the TLS
+	// handshake will fail and no blocks must be ingested.
 	svc := api.New(cfg)
 	go func() {
-		_ = svc.Run(ctx) //nolint:errcheck // expected to fail
+		_ = svc.Run(ctx) //nolint:errcheck // expected to fail to connect
 	}()
 	require.True(t, svc.WaitForReady(ctx), "explorer service did not become ready")
 
-	// … but it must never ingest any blocks because the TLS handshake will fail.
-	// Wait 30 s and assert height stays at 0.
+	// Assert height stays at 0 for 30 s.
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
 		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/blocks/height", restPort)) //nolint:noctx
@@ -334,8 +332,8 @@ func TestExplorerTLSWrongCA(t *testing.T) {
 }
 
 // TestExplorerPlaintextAgainstTLSSidecar verifies that an explorer configured
-// with mode:none fails gracefully (no blocks ingested, no panic) when pointing
-// at a sidecar that requires TLS (gap 4 — plaintext client vs TLS server).
+// with mode:none fails gracefully — no blocks ingested, no panic — when the
+// sidecar requires TLS and rejects plaintext connections.
 //
 //nolint:paralleltest // integration test: sequential by design.
 func TestExplorerPlaintextAgainstTLSSidecar(t *testing.T) {
@@ -350,7 +348,7 @@ func TestExplorerPlaintextAgainstTLSSidecar(t *testing.T) {
 	restPort := freePort(t)
 	sidecarPortInt := mustParsePort(t, sidecarPort)
 
-	// Explorer is intentionally misconfigured: mode:none against a TLS sidecar.
+	// mode:none against a TLS-enforced sidecar — the sidecar must reject the connection.
 	cfg := &config.Config{
 		DB: config.DBConfig{
 			Endpoints: []*connection.Endpoint{dbConn.Endpoints[0]},

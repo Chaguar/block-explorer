@@ -128,7 +128,6 @@ func TestValidate(t *testing.T) {
 			mutate:  func(c *Config) { c.Sidecar.Connection.TLS.Mode = "insecure" },
 			wantErr: `invalid sidecar TLS mode "insecure": must be one of "none", "tls", "mtls"`,
 		},
-		// ── TLS cert validation (gap 2) ──────────────────────────────────────
 		{
 			name: "tls mode requires ca-cert-paths",
 			mutate: func(c *Config) {
