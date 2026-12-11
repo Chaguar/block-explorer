@@ -28,8 +28,10 @@ package integration_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -39,6 +41,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Chaguar/block-explorer/pkg/api"
 	"github.com/Chaguar/block-explorer/pkg/config"
 	"github.com/Chaguar/committer/utils/connection"
 	"github.com/Chaguar/committer/utils/testdb"
@@ -247,4 +250,150 @@ func buildSidecarTLSConfig(t *testing.T, artifactsDir, mode string) connection.T
 		t.Fatalf("buildSidecarTLSConfig: unsupported mode %q", mode)
 		return connection.TLSConfig{}
 	}
+}
+
+// TestExplorerTLSWrongCA verifies that the explorer fails to connect when it
+// is given a CA certificate that did not issue the sidecar's server certificate
+// (gap 1 — wrong CA cert).
+//
+// The sidecar is started in one-way TLS mode. The explorer is given a
+// self-signed "untrusted" CA cert (the orderer org's TLS CA) that is unrelated
+// to the sidecar's cert. The explorer must fail to stream blocks, not hang
+// indefinitely.
+//
+//nolint:paralleltest // integration test: sequential by design.
+func TestExplorerTLSWrongCA(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	t.Cleanup(cancel)
+
+	// Start sidecar with one-way TLS.
+	sidecarPort, artifactsDir := startTestNodeContainerWithTLS(t, connection.OneSideTLSMode)
+	t.Logf("sidecar running with TLS on port %s", sidecarPort)
+
+	// Provision DB and REST port.
+	dbConn := testdb.PrepareTestEnv(t)
+	restPort := freePort(t)
+	sidecarPortInt := mustParsePort(t, sidecarPort)
+
+	// Use the orderer org's TLS CA instead of the peer org's TLS CA — wrong CA.
+	wrongCA := filepath.Join(artifactsDir,
+		"ordererOrganizations", "orderer-org-0.com", "msp", "tlscacerts",
+		"tlsorderer-org-0-CA-cert.pem",
+	)
+
+	cfg := &config.Config{
+		DB: config.DBConfig{
+			Endpoints: []*connection.Endpoint{dbConn.Endpoints[0]},
+			User:      dbConn.User,
+			Password:  dbConn.Password,
+			DBName:    dbConn.Database,
+		},
+		Sidecar: config.SidecarConfig{
+			Connection: connection.ClientConfig{
+				Endpoint: &connection.Endpoint{Host: "localhost", Port: sidecarPortInt},
+				TLS: connection.TLSConfig{
+					Mode:        connection.OneSideTLSMode,
+					CACertPaths: []string{wrongCA},
+				},
+			},
+		},
+		Buffer:  config.BufferConfig{RawChannelSize: config.DefaultRawChannelSize, ProcChannelSize: config.DefaultProcChannelSize},
+		Workers: config.WorkerConfig{ProcessorCount: config.DefaultProcessorCount, WriterCount: config.DefaultWriterCount},
+		Server: config.ServerConfig{
+			REST: config.RESTConfig{
+				Endpoint: connection.Endpoint{Host: "127.0.0.1", Port: restPort},
+			},
+		},
+	}
+
+	// The explorer service must start (config is structurally valid) …
+	svc := api.New(cfg)
+	go func() {
+		_ = svc.Run(ctx) //nolint:errcheck // expected to fail
+	}()
+	require.True(t, svc.WaitForReady(ctx), "explorer service did not become ready")
+
+	// … but it must never ingest any blocks because the TLS handshake will fail.
+	// Wait 30 s and assert height stays at 0.
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/blocks/height", restPort)) //nolint:noctx
+		if err == nil {
+			defer resp.Body.Close() //nolint:errcheck
+			if resp.StatusCode == http.StatusOK {
+				var body blockHeightBody
+				if json.NewDecoder(resp.Body).Decode(&body) == nil {
+					require.Zero(t, body.Height,
+						"explorer ingested blocks despite wrong CA cert — TLS verification not enforced")
+				}
+			}
+		}
+		time.Sleep(2 * time.Second)
+	}
+	t.Log("confirmed: no blocks ingested with wrong CA cert (TLS verification working)")
+}
+
+// TestExplorerPlaintextAgainstTLSSidecar verifies that an explorer configured
+// with mode:none fails gracefully (no blocks ingested, no panic) when pointing
+// at a sidecar that requires TLS (gap 4 — plaintext client vs TLS server).
+//
+//nolint:paralleltest // integration test: sequential by design.
+func TestExplorerPlaintextAgainstTLSSidecar(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	t.Cleanup(cancel)
+
+	// Start sidecar in one-way TLS mode.
+	sidecarPort, _ := startTestNodeContainerWithTLS(t, connection.OneSideTLSMode)
+	t.Logf("TLS sidecar running on port %s", sidecarPort)
+
+	dbConn := testdb.PrepareTestEnv(t)
+	restPort := freePort(t)
+	sidecarPortInt := mustParsePort(t, sidecarPort)
+
+	// Explorer is intentionally misconfigured: mode:none against a TLS sidecar.
+	cfg := &config.Config{
+		DB: config.DBConfig{
+			Endpoints: []*connection.Endpoint{dbConn.Endpoints[0]},
+			User:      dbConn.User,
+			Password:  dbConn.Password,
+			DBName:    dbConn.Database,
+		},
+		Sidecar: config.SidecarConfig{
+			Connection: connection.ClientConfig{
+				Endpoint: &connection.Endpoint{Host: "localhost", Port: sidecarPortInt},
+				TLS:      connection.TLSConfig{Mode: connection.NoneTLSMode},
+			},
+		},
+		Buffer:  config.BufferConfig{RawChannelSize: config.DefaultRawChannelSize, ProcChannelSize: config.DefaultProcChannelSize},
+		Workers: config.WorkerConfig{ProcessorCount: config.DefaultProcessorCount, WriterCount: config.DefaultWriterCount},
+		Server: config.ServerConfig{
+			REST: config.RESTConfig{
+				Endpoint: connection.Endpoint{Host: "127.0.0.1", Port: restPort},
+			},
+		},
+	}
+
+	svc := api.New(cfg)
+	go func() {
+		_ = svc.Run(ctx) //nolint:errcheck // expected to fail to stream
+	}()
+	require.True(t, svc.WaitForReady(ctx), "explorer service did not become ready")
+
+	// Must not ingest any blocks — the sidecar will reject the plaintext connection.
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/blocks/height", restPort)) //nolint:noctx
+		if err == nil {
+			defer resp.Body.Close() //nolint:errcheck
+			if resp.StatusCode == http.StatusOK {
+				var body blockHeightBody
+				if json.NewDecoder(resp.Body).Decode(&body) == nil {
+					require.Zero(t, body.Height,
+						"explorer ingested blocks despite mode:none against TLS sidecar — plaintext not rejected")
+				}
+			}
+		}
+		time.Sleep(2 * time.Second)
+	}
+	t.Log("confirmed: no blocks ingested when plaintext client connects to TLS sidecar")
 }

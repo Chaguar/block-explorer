@@ -101,13 +101,21 @@ func TestValidate(t *testing.T) {
 			wantErr: "",
 		},
 		{
-			name:    "sidecar TLS mode tls is valid",
-			mutate:  func(c *Config) { c.Sidecar.Connection.TLS.Mode = connection.OneSideTLSMode },
+			name: "sidecar TLS mode tls is valid",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.OneSideTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+			},
 			wantErr: "",
 		},
 		{
-			name:    "sidecar TLS mode mtls is valid",
-			mutate:  func(c *Config) { c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode },
+			name: "sidecar TLS mode mtls is valid",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
+				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+			},
 			wantErr: "",
 		},
 		{
@@ -119,6 +127,63 @@ func TestValidate(t *testing.T) {
 			name:    "invalid sidecar TLS mode",
 			mutate:  func(c *Config) { c.Sidecar.Connection.TLS.Mode = "insecure" },
 			wantErr: `invalid sidecar TLS mode "insecure": must be one of "none", "tls", "mtls"`,
+		},
+		// ── TLS cert validation (gap 2) ──────────────────────────────────────
+		{
+			name: "tls mode requires ca-cert-paths",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.OneSideTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = nil
+			},
+			wantErr: `sidecar TLS mode "tls" requires at least one ca-cert-paths entry`,
+		},
+		{
+			name: "tls mode with ca-cert-paths is valid",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.OneSideTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+			},
+			wantErr: "",
+		},
+		{
+			name: "mtls mode requires ca-cert-paths",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = nil
+				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
+				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+			},
+			wantErr: `sidecar TLS mode "mtls" requires at least one ca-cert-paths entry`,
+		},
+		{
+			name: "mtls mode requires cert-path",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+				c.Sidecar.Connection.TLS.CertPath = ""
+				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+			},
+			wantErr: `sidecar TLS mode "mtls" requires cert-path`,
+		},
+		{
+			name: "mtls mode requires key-path",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
+				c.Sidecar.Connection.TLS.KeyPath = ""
+			},
+			wantErr: `sidecar TLS mode "mtls" requires key-path`,
+		},
+		{
+			name: "mtls mode with all certs is valid",
+			mutate: func(c *Config) {
+				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
+				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
+				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+			},
+			wantErr: "",
 		},
 		{
 			name:    "processor count zero",
