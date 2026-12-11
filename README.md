@@ -143,6 +143,29 @@ make dev-down
 > **Note:** On first run `make dev` downloads the committer test-node Docker image
 > (~500 MB) and runs `npm ci`. Subsequent runs are fast.
 
+### Running `make dev` with TLS / mTLS
+
+`make dev` and `scripts/test-live.sh` accept a `--tls-mode` flag:
+
+```bash
+# one-way TLS (explorer verifies the sidecar's server certificate)
+bash scripts/test-live.sh --tls-mode tls --keep
+
+# mutual TLS (both sides verify each other) — certs extracted automatically
+bash scripts/test-live.sh --tls-mode mtls --keep
+```
+
+The script sets **all** committer internal services to the chosen TLS mode,
+extracts the matching client certificate and CA from the test-node container,
+and writes the explorer config automatically. The UI dev server is configured
+via `ui/.env.local` so the browser proxy points at the right port.
+
+> **Important gotcha:** if you only set the sidecar to `mtls` while leaving
+> the other internal services (`loadgen`, `orderer`, etc.) on `none`, the
+> loadgen will stall after 1–2 blocks because its own service-to-service
+> connections also need mTLS. The `--tls-mode` flag sets **all** services at
+> once to avoid this.
+
 ---
 
 ## Option 2 — Docker Compose (recommended for production-like deployment)
@@ -460,6 +483,12 @@ make swagger           # Full stack + smoke tests + open Swagger UI
 make live-stop         # Tear down the stack started by make swagger
 make smoke-rest        # Call all REST endpoints and fail on bad responses
 make smoke-live        # Recreate stack + smoke-rest in one shot
+#
+# test-live.sh flags (used by make dev / make swagger):
+#   --tls-mode none|tls|mtls   TLS mode for the whole stack (default: none)
+#   --keep                     Keep containers running after tests (writes ui/.env.local)
+#   --no-build                 Skip 'go build'
+#   --down                     Tear down running stack and exit
 
 # ── UI ───────────────────────────────────────────────────────────
 make ui-install        # npm ci inside ui/
