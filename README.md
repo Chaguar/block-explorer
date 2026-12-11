@@ -75,14 +75,14 @@ The canonical version is tracked in the [`VERSION`](VERSION) file at the reposit
 
 | Tag | Meaning |
 |---|---|
-| `v0.1.0` | Immutable release tag — always points to the exact release commit |
+| `v0.1.0`, `v0.2.0`, … | Immutable release tag — always points to the exact release commit |
 | `latest` | Floating tag — updated on every release tag |
 
 Always **pin to a specific version tag** in production:
 
 ```yaml
 # docker-compose.yaml — production-safe pin
-image: ghcr.io/chaguar/block-explorer:0.1.0
+image: ghcr.io/chaguar/block-explorer:0.2.0
 ```
 
 Using `:latest` in production means you will automatically pick up every release,
@@ -104,7 +104,7 @@ including potentially breaking changes.
 
 | Tool | Version | Purpose |
 |---|---|---|
-| Go | 1.26+ | Build the explorer binary |
+| Go | 1.27+ | Build the explorer binary |
 | Node.js | 18+ | UI dev server / production build |
 | npm | 9+ | UI package manager |
 | Docker | 28+ | All container-based workflows |
@@ -301,6 +301,47 @@ The explorer reads a YAML config file passed via `--config`. See `config.local.y
 | `connection.tls.cert-path` | — | Client certificate — `mtls` only |
 | `connection.tls.key-path` | — | Client private key — `mtls` only |
 | `start_block` | `0` | First block number to stream from |
+
+#### Sidecar TLS modes
+
+The explorer supports three TLS modes for the gRPC connection to the sidecar. The default (`none`) is correct for co-located deployments (same pod, same Docker Compose network). Enable TLS when the sidecar is on a different host or network segment.
+
+**`mode: none` — plaintext (default)**
+```yaml
+sidecar:
+  connection:
+    endpoint: { host: localhost, port: 4001 }
+    tls:
+      mode: none
+```
+
+**`mode: tls` — one-way TLS (explorer verifies the sidecar's certificate)**
+```yaml
+sidecar:
+  connection:
+    endpoint: { host: sidecar.internal, port: 4001 }
+    tls:
+      mode: tls
+      ca-cert-paths:
+        - /certs/sidecar-ca.pem      # TLS CA that issued the sidecar's server cert
+```
+
+**`mode: mtls` — mutual TLS (both sides verify each other)**
+```yaml
+sidecar:
+  connection:
+    endpoint: { host: sidecar.internal, port: 4001 }
+    tls:
+      mode: mtls
+      ca-cert-paths:
+        - /certs/sidecar-ca.pem      # TLS CA that issued the sidecar's server cert
+      cert-path: /certs/client.crt   # Explorer's client certificate
+      key-path:  /certs/client.key   # Explorer's client private key
+```
+
+> **Where do the certs come from?** In a Fabric-X deployment the sidecar's TLS CA cert is at
+> `peerOrganizations/<org>/msp/tlscacerts/` and the client cert/key pair for mTLS is at
+> `peerOrganizations/<org>/users/client@<org>/tls/`.
 
 ### `buffer`
 

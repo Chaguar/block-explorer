@@ -25,9 +25,9 @@ EXPLORER_LOG="/tmp/fx-explorer-live.log"
 CFG_FILE="/tmp/fx-explorer-live.yaml"
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-COMMITTER_MODULE="github.com/hyperledger/fabric-x-committer"
-COMMITTER_VERSION="$(cd "$PROJECT_ROOT" && go list -m -f '{{.Version}}' "$COMMITTER_MODULE")"
-COMMITTER_IMAGE="docker.io/hyperledger/committer-test-node:${COMMITTER_VERSION}"
+COMMITTER_MODULE="github.com/Chaguar/committer"
+COMMITTER_VERSION="$(cd "$PROJECT_ROOT" && go list -m -f '{{.Version}}' "$COMMITTER_MODULE" | sed 's/^v//')"
+COMMITTER_IMAGE="docker.io/lfdtchaguar/committer-test-node:${COMMITTER_VERSION}"
 POSTGRES_IMAGE="postgres:16-alpine"
 
 PG_HOST_PORT=15432

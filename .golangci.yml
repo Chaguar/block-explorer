@@ -48,7 +48,7 @@ linters:
             - pkg: github.com/pkg/errors
               desc: github.com/pkg/errors is no longer maintained
             - pkg: github.com/hyperledger/fabric/common/flogging
-              desc: use github.com/hyperledger/fabric-x-committer/utils/logging instead
+              desc: use github.com/Chaguar/committer/utils/logging instead
     errcheck:
       check-type-assertions: true
     errorlint:
@@ -150,8 +150,7 @@ formatters:
       extra-rules: true
     goimports:
       local-prefixes:
-        - github.com/hyperledger
-        - github.com/Chaguar/block-explorer
+        - github.com/Chaguar
   exclusions:
     generated: lax
 output:
