@@ -197,6 +197,8 @@ func validateTLSCerts(tls connection.TLSConfig) error {
 		if tls.KeyPath == "" {
 			return errors.New("sidecar TLS mode \"mtls\" requires key-path")
 		}
+	default:
+		// none / empty string — no cert validation required.
 	}
 	return nil
 }

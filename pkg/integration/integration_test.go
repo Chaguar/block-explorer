@@ -35,6 +35,8 @@ const (
 	sidecarContainerPort = "4001"
 	committerModule      = "github.com/Chaguar/committer"
 	testNodeImageBase    = "docker.io/lfdtchaguar/committer-test-node"
+	localhostAddr        = "localhost"
+	loopbackAddr         = "127.0.0.1"
 )
 
 // testNodeImage returns the committer test-node image tag that matches the
@@ -218,7 +220,7 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 		},
 		Sidecar: config.SidecarConfig{
 			Connection: connection.ClientConfig{
-				Endpoint: &connection.Endpoint{Host: "localhost", Port: sidecarPortInt},
+				Endpoint: &connection.Endpoint{Host: localhostAddr, Port: sidecarPortInt},
 				TLS:      connection.TLSConfig{Mode: connection.NoneTLSMode},
 			},
 		},
@@ -232,7 +234,7 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 		},
 		Server: config.ServerConfig{
 			REST: config.RESTConfig{
-				Endpoint: connection.Endpoint{Host: "127.0.0.1", Port: restPort},
+				Endpoint: connection.Endpoint{Host: loopbackAddr, Port: restPort},
 			},
 		},
 	}
@@ -244,7 +246,7 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 // waits for it to be ready and ingest at least one block, then runs all 12 REST
 // smoke sub-tests against it.  It is shared by the plaintext and TLS test variants.
 //
-//nolint:paralleltest,gocognit,maintidx // integration: 12-subtest coverage justifies complexity.
+//nolint:gocognit,maintidx // integration: 12-subtest coverage justifies complexity.
 func startExplorerAndRunSmokeTests(t *testing.T, ctx context.Context, cfg *config.Config, restPort int) {
 	t.Helper()
 
@@ -549,7 +551,7 @@ func startTestNodeContainer(t *testing.T) (sidecarHostPort string) {
 	// A successful TCP dial to the sidecar port is sufficient to know the
 	// committer stack (sidecar, orderer, loadgen) is ready to serve blocks.
 	t.Logf("waiting for committer test node sidecar to be reachable on port %s...", sidecarHostPort)
-	sidecarAddr := net.JoinHostPort("127.0.0.1", sidecarHostPort)
+	sidecarAddr := net.JoinHostPort(loopbackAddr, sidecarHostPort)
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
 		conn, dialErr := net.DialTimeout("tcp", sidecarAddr, time.Second)
 		if assert.NoError(ct, dialErr) {
@@ -563,7 +565,7 @@ func startTestNodeContainer(t *testing.T) (sidecarHostPort string) {
 // freePort returns a random available TCP port on localhost.
 func freePort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", loopbackAddr+":0")
 	require.NoError(t, err)
 	port := ln.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert,errcheck
 	err = ln.Close()
@@ -574,7 +576,7 @@ func freePort(t *testing.T) int {
 // mustParsePort parses a port string (e.g. "49152") into an int.
 func mustParsePort(t *testing.T, portStr string) int {
 	t.Helper()
-	addr, err := net.ResolveTCPAddr("tcp", net.JoinHostPort("localhost", portStr))
+	addr, err := net.ResolveTCPAddr("tcp", net.JoinHostPort(localhostAddr, portStr))
 	require.NoError(t, err)
 	return addr.Port
 }

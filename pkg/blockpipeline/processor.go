@@ -12,6 +12,7 @@ import (
 
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+
 	"github.com/Chaguar/committer/utils/channel"
 
 	"github.com/Chaguar/block-explorer/pkg/parser"

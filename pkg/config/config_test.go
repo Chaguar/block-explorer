@@ -17,6 +17,12 @@ import (
 	"github.com/Chaguar/committer/utils/connection"
 )
 
+const (
+	testCACert    = "/ca.pem"
+	testClientCRT = "/client.crt"
+	testClientKey = "/client.key"
+)
+
 // validCfg returns a minimal Config that passes Validate.
 func validCfg() Config {
 	return Config{
@@ -104,7 +110,7 @@ func TestValidate(t *testing.T) {
 			name: "sidecar TLS mode tls is valid",
 			mutate: func(c *Config) {
 				c.Sidecar.Connection.TLS.Mode = connection.OneSideTLSMode
-				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+				c.Sidecar.Connection.TLS.CACertPaths = []string{testCACert}
 			},
 			wantErr: "",
 		},
@@ -112,9 +118,9 @@ func TestValidate(t *testing.T) {
 			name: "sidecar TLS mode mtls is valid",
 			mutate: func(c *Config) {
 				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
-				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
-				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
-				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+				c.Sidecar.Connection.TLS.CACertPaths = []string{testCACert}
+				c.Sidecar.Connection.TLS.CertPath = testClientCRT
+				c.Sidecar.Connection.TLS.KeyPath = testClientKey
 			},
 			wantErr: "",
 		},
@@ -140,7 +146,7 @@ func TestValidate(t *testing.T) {
 			name: "tls mode with ca-cert-paths is valid",
 			mutate: func(c *Config) {
 				c.Sidecar.Connection.TLS.Mode = connection.OneSideTLSMode
-				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+				c.Sidecar.Connection.TLS.CACertPaths = []string{testCACert}
 			},
 			wantErr: "",
 		},
@@ -149,8 +155,8 @@ func TestValidate(t *testing.T) {
 			mutate: func(c *Config) {
 				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
 				c.Sidecar.Connection.TLS.CACertPaths = nil
-				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
-				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+				c.Sidecar.Connection.TLS.CertPath = testClientCRT
+				c.Sidecar.Connection.TLS.KeyPath = testClientKey
 			},
 			wantErr: `sidecar TLS mode "mtls" requires at least one ca-cert-paths entry`,
 		},
@@ -158,9 +164,9 @@ func TestValidate(t *testing.T) {
 			name: "mtls mode requires cert-path",
 			mutate: func(c *Config) {
 				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
-				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
+				c.Sidecar.Connection.TLS.CACertPaths = []string{testCACert}
 				c.Sidecar.Connection.TLS.CertPath = ""
-				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+				c.Sidecar.Connection.TLS.KeyPath = testClientKey
 			},
 			wantErr: `sidecar TLS mode "mtls" requires cert-path`,
 		},
@@ -168,8 +174,8 @@ func TestValidate(t *testing.T) {
 			name: "mtls mode requires key-path",
 			mutate: func(c *Config) {
 				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
-				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
-				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
+				c.Sidecar.Connection.TLS.CACertPaths = []string{testCACert}
+				c.Sidecar.Connection.TLS.CertPath = testClientCRT
 				c.Sidecar.Connection.TLS.KeyPath = ""
 			},
 			wantErr: `sidecar TLS mode "mtls" requires key-path`,
@@ -178,9 +184,9 @@ func TestValidate(t *testing.T) {
 			name: "mtls mode with all certs is valid",
 			mutate: func(c *Config) {
 				c.Sidecar.Connection.TLS.Mode = connection.MutualTLSMode
-				c.Sidecar.Connection.TLS.CACertPaths = []string{"/ca.pem"}
-				c.Sidecar.Connection.TLS.CertPath = "/client.crt"
-				c.Sidecar.Connection.TLS.KeyPath = "/client.key"
+				c.Sidecar.Connection.TLS.CACertPaths = []string{testCACert}
+				c.Sidecar.Connection.TLS.CertPath = testClientCRT
+				c.Sidecar.Connection.TLS.KeyPath = testClientKey
 			},
 			wantErr: "",
 		},

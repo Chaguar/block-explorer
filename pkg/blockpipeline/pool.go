@@ -10,10 +10,10 @@ import (
 	"context"
 
 	"github.com/cockroachdb/errors"
+	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 	"github.com/Chaguar/committer/utils/channel"
 
 	"github.com/Chaguar/block-explorer/pkg/config"

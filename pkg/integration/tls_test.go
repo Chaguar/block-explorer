@@ -100,7 +100,7 @@ func TestExplorerWithCommitterTestNodeTLS(t *testing.T) {
 				},
 				Sidecar: config.SidecarConfig{
 					Connection: connection.ClientConfig{
-						Endpoint: &connection.Endpoint{Host: "localhost", Port: sidecarPortInt},
+						Endpoint: &connection.Endpoint{Host: localhostAddr, Port: sidecarPortInt},
 						TLS:      tlsCfg,
 					},
 				},
@@ -114,7 +114,7 @@ func TestExplorerWithCommitterTestNodeTLS(t *testing.T) {
 				},
 				Server: config.ServerConfig{
 					REST: config.RESTConfig{
-						Endpoint: connection.Endpoint{Host: "127.0.0.1", Port: restPort},
+						Endpoint: connection.Endpoint{Host: loopbackAddr, Port: restPort},
 					},
 				},
 			}
@@ -190,7 +190,7 @@ func startTestNodeContainerWithTLS(t *testing.T, tlsMode string) (sidecarHostPor
 
 	// Wait for the sidecar gRPC port to be reachable via TCP before attempting TLS.
 	t.Logf("waiting for TLS sidecar to be reachable on port %s...", sidecarHostPort)
-	sidecarAddr := net.JoinHostPort("127.0.0.1", sidecarHostPort)
+	sidecarAddr := net.JoinHostPort(loopbackAddr, sidecarHostPort)
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
 		conn, dialErr := net.DialTimeout("tcp", sidecarAddr, time.Second)
 		if assert.NoError(ct, dialErr) {
@@ -288,7 +288,7 @@ func TestExplorerTLSWrongCA(t *testing.T) {
 		},
 		Sidecar: config.SidecarConfig{
 			Connection: connection.ClientConfig{
-				Endpoint: &connection.Endpoint{Host: "localhost", Port: sidecarPortInt},
+				Endpoint: &connection.Endpoint{Host: localhostAddr, Port: sidecarPortInt},
 				TLS: connection.TLSConfig{
 					Mode:        connection.OneSideTLSMode,
 					CACertPaths: []string{wrongCA},
@@ -299,7 +299,7 @@ func TestExplorerTLSWrongCA(t *testing.T) {
 		Workers: config.WorkerConfig{ProcessorCount: config.DefaultProcessorCount, WriterCount: config.DefaultWriterCount},
 		Server: config.ServerConfig{
 			REST: config.RESTConfig{
-				Endpoint: connection.Endpoint{Host: "127.0.0.1", Port: restPort},
+				Endpoint: connection.Endpoint{Host: loopbackAddr, Port: restPort},
 			},
 		},
 	}
@@ -358,7 +358,7 @@ func TestExplorerPlaintextAgainstTLSSidecar(t *testing.T) {
 		},
 		Sidecar: config.SidecarConfig{
 			Connection: connection.ClientConfig{
-				Endpoint: &connection.Endpoint{Host: "localhost", Port: sidecarPortInt},
+				Endpoint: &connection.Endpoint{Host: localhostAddr, Port: sidecarPortInt},
 				TLS:      connection.TLSConfig{Mode: connection.NoneTLSMode},
 			},
 		},
@@ -366,7 +366,7 @@ func TestExplorerPlaintextAgainstTLSSidecar(t *testing.T) {
 		Workers: config.WorkerConfig{ProcessorCount: config.DefaultProcessorCount, WriterCount: config.DefaultWriterCount},
 		Server: config.ServerConfig{
 			REST: config.RESTConfig{
-				Endpoint: connection.Endpoint{Host: "127.0.0.1", Port: restPort},
+				Endpoint: connection.Endpoint{Host: loopbackAddr, Port: restPort},
 			},
 		},
 	}
