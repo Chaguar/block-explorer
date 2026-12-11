@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Chaguar/committer/utils/connection"
-	retrypkg "github.com/Chaguar/common/utils/retry"
 	"github.com/Chaguar/committer/utils/statedb"
+	retrypkg "github.com/Chaguar/common/utils/retry"
 
 	"github.com/Chaguar/block-explorer/pkg/config"
 )
