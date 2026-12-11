@@ -164,13 +164,13 @@ func startTestNodeContainerWithTLS(t *testing.T, tlsMode string) (sidecarHostPor
 		"-e", "SC_LOADGEN_ORDERER_CLIENT_ORDERER_TLS_MODE=" + tlsMode,
 	}
 
-	baseArgs := make([]string, 0, 6+len(tlsEnv))
-	baseArgs = append(baseArgs,
+	args := make([]string, 0, 6+len(tlsEnv)+5)
+	args = append(args,
 		"run", "-d",
 		"--name", name,
 		"-p", loopbackAddr+"::"+sidecarContainerPort,
 	)
-	args := append(baseArgs, tlsEnv...)
+	args = append(args, tlsEnv...)
 	args = append(args, testNodeImage(), "run", "db", "committer", "orderer", "loadgen")
 
 	out, err := exec.Command("docker", args...).CombinedOutput()
@@ -296,8 +296,14 @@ func TestExplorerTLSWrongCA(t *testing.T) {
 				},
 			},
 		},
-		Buffer:  config.BufferConfig{RawChannelSize: config.DefaultRawChannelSize, ProcChannelSize: config.DefaultProcChannelSize},
-		Workers: config.WorkerConfig{ProcessorCount: config.DefaultProcessorCount, WriterCount: config.DefaultWriterCount},
+		Buffer: config.BufferConfig{
+			RawChannelSize:  config.DefaultRawChannelSize,
+			ProcChannelSize: config.DefaultProcChannelSize,
+		},
+		Workers: config.WorkerConfig{
+			ProcessorCount: config.DefaultProcessorCount,
+			WriterCount:    config.DefaultWriterCount,
+		},
 		Server: config.ServerConfig{
 			REST: config.RESTConfig{
 				Endpoint: connection.Endpoint{Host: loopbackAddr, Port: restPort},
@@ -365,8 +371,14 @@ func TestExplorerPlaintextAgainstTLSSidecar(t *testing.T) {
 				TLS:      connection.TLSConfig{Mode: connection.NoneTLSMode},
 			},
 		},
-		Buffer:  config.BufferConfig{RawChannelSize: config.DefaultRawChannelSize, ProcChannelSize: config.DefaultProcChannelSize},
-		Workers: config.WorkerConfig{ProcessorCount: config.DefaultProcessorCount, WriterCount: config.DefaultWriterCount},
+		Buffer: config.BufferConfig{
+			RawChannelSize:  config.DefaultRawChannelSize,
+			ProcChannelSize: config.DefaultProcChannelSize,
+		},
+		Workers: config.WorkerConfig{
+			ProcessorCount: config.DefaultProcessorCount,
+			WriterCount:    config.DefaultWriterCount,
+		},
 		Server: config.ServerConfig{
 			REST: config.RESTConfig{
 				Endpoint: connection.Endpoint{Host: loopbackAddr, Port: restPort},

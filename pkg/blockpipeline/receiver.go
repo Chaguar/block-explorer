@@ -10,6 +10,7 @@ import (
 	"context"
 
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
+
 	"github.com/Chaguar/committer/utils/channel"
 
 	"github.com/Chaguar/block-explorer/pkg/sidecarstream"

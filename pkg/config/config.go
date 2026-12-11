@@ -13,8 +13,8 @@ import (
 	"github.com/cockroachdb/errors"
 
 	"github.com/Chaguar/committer/utils/connection"
-	"github.com/Chaguar/common/utils/retry"
 	"github.com/Chaguar/committer/utils/statedb"
+	"github.com/Chaguar/common/utils/retry"
 )
 
 // DBConfig holds PostgreSQL connection configuration.
