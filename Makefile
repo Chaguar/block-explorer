@@ -5,11 +5,14 @@
 
 DB_CONTAINER_NAME  := sc_test_postgres_unit_tests
 DB_PORT            := 5433
-COMMITTER_MODULE   := github.com/hyperledger/fabric-x-committer
+COMMITTER_MODULE   := github.com/Chaguar/committer
 COMMITTER_VERSION  := $(shell go list -m -f '{{.Version}}' $(COMMITTER_MODULE) 2>/dev/null)
-COMMITTER_SRC      := $(shell go env GOMODCACHE)/$(COMMITTER_MODULE)@$(COMMITTER_VERSION)
+# go env GOMODCACHE stores paths with uppercase letters escaped as "!<lower>" (e.g. "!chaguar").
+# Use 'go list -m -f {{.Dir}}' to get the actual on-disk path instead of constructing it manually.
+COMMITTER_SRC      := $(shell go list -m -f '{{.Dir}}' $(COMMITTER_MODULE) 2>/dev/null)
 COMMITTER_SCRIPTS  := $(COMMITTER_SRC)/scripts
-TEST_NODE_IMAGE    := docker.io/hyperledger/committer-test-node:$(COMMITTER_VERSION)
+# Image tags use no "v" prefix (changed in committer v1.0.8): "1.0.9" not "v1.0.9".
+TEST_NODE_IMAGE    := docker.io/lfdtchaguar/committer-test-node:$(shell echo $(COMMITTER_VERSION) | sed 's/^v//')
 COMPOSE            := $(shell if docker compose version >/dev/null 2>&1; then echo 'docker compose'; elif command -v docker-compose >/dev/null 2>&1; then echo 'docker-compose'; fi)
 PYTHON_CMD         ?= python3
 REST_BASE_URL      ?= http://127.0.0.1:8080
@@ -22,7 +25,7 @@ WAIT_SLEEP_SECS    ?= 2
 # The override allows CI or a developer to pin a specific value: make build VERSION=0.2.0
 VERSION            ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//' || cat VERSION)
 BINARY             := ./bin/explorer
-CLI_PKG            := github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/cli
+CLI_PKG            := github.com/Chaguar/block-explorer/pkg/cli
 LD_FLAGS           := -ldflags "-X $(CLI_PKG).Version=$(VERSION)"
 RELEASE_DIR        := release
 RELEASE_ARCHES     := amd64 arm64 s390x
@@ -76,8 +79,9 @@ test-no-db: ## Run tests that do not require a database (parser, types, util, co
 start-db: ## Start a local PostgreSQL container for DB tests
 	@go mod download $(COMMITTER_MODULE)
 	@docker ps -aq -f name=$(DB_CONTAINER_NAME) | xargs -r docker rm -f
-	@chmod +x $(COMMITTER_SCRIPTS)/db-version.sh $(COMMITTER_SCRIPTS)/get-and-start-postgres.sh
-	@cd $(COMMITTER_SRC) && bash scripts/get-and-start-postgres.sh
+	@src=$$(go list -m -f '{{.Dir}}' $(COMMITTER_MODULE)) && \
+		chmod +x "$$src/scripts/db-version.sh" "$$src/scripts/get-and-start-postgres.sh" && \
+		cd "$$src" && bash scripts/get-and-start-postgres.sh
 	@echo "Waiting for Postgres to be ready..."
 	@until docker exec $(DB_CONTAINER_NAME) pg_isready -U postgres -q; do sleep 1; done
 	@echo "✅ Postgres is ready on localhost:$(DB_PORT)"
@@ -219,7 +223,7 @@ build-test-node: ## Build the fabric-x-committer all-in-one test node Docker ima
 		cp -r "$(COMMITTER_SRC)/." "$$TMP/"; \
 		chmod -R u+w "$$TMP"; \
 		$(MAKE) -C "$$TMP" build-image-test-node; \
-		docker tag docker.io/hyperledger/committer-test-node:latest $(TEST_NODE_IMAGE); \
+		docker tag docker.io/lfdtchaguar/committer-test-node:latest $(TEST_NODE_IMAGE); \
 		echo "✅ committer-test-node image built and tagged as $(TEST_NODE_IMAGE)"; \
 	fi
 

@@ -13,11 +13,11 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/hyperledger/fabric-x-committer/utils/connection"
-	retrypkg "github.com/hyperledger/fabric-x-committer/utils/retry"
-	"github.com/hyperledger/fabric-x-committer/utils/statedb"
+	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/committer/utils/statedb"
+	retrypkg "github.com/Chaguar/common/utils/retry"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
+	"github.com/Chaguar/block-explorer/pkg/config"
 )
 
 // Config holds PostgreSQL connection configuration.

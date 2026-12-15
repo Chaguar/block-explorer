@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/cli"
+	"github.com/Chaguar/block-explorer/pkg/cli"
 )
 
 func main() {

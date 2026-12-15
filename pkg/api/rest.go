@@ -17,17 +17,17 @@ import (
 	"time"
 
 	"github.com/cockroachdb/errors"
-	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/proto"
-
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/hyperledger/fabric-protos-go-apiv2/msp"
 	"github.com/hyperledger/fabric-protos-go-apiv2/peer"
-	"github.com/hyperledger/fabric-x-common/api/committerpb"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
-	dbsqlc "github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db/sqlc"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/util"
+	"github.com/Chaguar/common/api/committerpb"
+
+	"github.com/Chaguar/block-explorer/pkg/config"
+	dbsqlc "github.com/Chaguar/block-explorer/pkg/db/sqlc"
+	"github.com/Chaguar/block-explorer/pkg/util"
 )
 
 var restLogger = flogging.MustGetLogger("api.rest")

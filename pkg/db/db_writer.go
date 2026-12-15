@@ -17,10 +17,10 @@ import (
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/config"
-	dbsqlc "github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/db/sqlc"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/types"
-	"github.com/LF-Decentralized-Trust-labs/fabric-x-block-explorer/pkg/util"
+	"github.com/Chaguar/block-explorer/pkg/config"
+	dbsqlc "github.com/Chaguar/block-explorer/pkg/db/sqlc"
+	"github.com/Chaguar/block-explorer/pkg/types"
+	"github.com/Chaguar/block-explorer/pkg/util"
 )
 
 var logger = flogging.MustGetLogger("db")
