@@ -492,7 +492,7 @@ func startExplorerAndRunSmokeTests(ctx context.Context, t *testing.T, cfg *confi
 		requireJSON(t, base+"/blocks/height", &h)
 
 		want := map[string]struct{}{}
-		for blkN := int64(0); blkN < min(h.Height, 50); blkN++ {
+		for blkN := range min(h.Height, 50) {
 			var blk blockDetailBody
 			requireJSON(t, fmt.Sprintf("%s/blocks/%d", base, blkN), &blk)
 			for _, tx := range blk.Transactions {

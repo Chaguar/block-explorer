@@ -111,13 +111,14 @@ func TestDecodeNamespacePolicy(t *testing.T) {
 		t.Parallel()
 		role, err := proto.Marshal(&msppb.MSPRole{MspIdentifier: "Org1MSP", Role: msppb.MSPRole_MEMBER})
 		require.NoError(t, err)
+		nOutOf := &commonpb.SignaturePolicy_NOutOf{
+			N: 1,
+			Rules: []*commonpb.SignaturePolicy{
+				{Type: &commonpb.SignaturePolicy_SignedBy{SignedBy: 0}},
+			},
+		}
 		spe, err := proto.Marshal(&commonpb.SignaturePolicyEnvelope{
-			Rule: &commonpb.SignaturePolicy{Type: &commonpb.SignaturePolicy_NOutOf_{NOutOf: &commonpb.SignaturePolicy_NOutOf{
-				N: 1,
-				Rules: []*commonpb.SignaturePolicy{
-					{Type: &commonpb.SignaturePolicy_SignedBy{SignedBy: 0}},
-				},
-			}}},
+			Rule: &commonpb.SignaturePolicy{Type: &commonpb.SignaturePolicy_NOutOf_{NOutOf: nOutOf}},
 			Identities: []*msppb.MSPPrincipal{
 				{PrincipalClassification: msppb.MSPPrincipal_ROLE, Principal: role},
 			},

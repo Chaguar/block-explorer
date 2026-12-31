@@ -536,26 +536,34 @@ func extractMetaPolicies(rec *types.TxRecord) []types.NamespacePolicyRecord {
 			continue
 		}
 		for _, rw := range ns.ReadWrites {
-			if len(rw.Key) == 0 || len(rw.Value) == 0 {
-				continue
+			if item, ok := metaPolicyFromReadWrite(rw); ok {
+				items = append(items, item)
 			}
-			var version uint64
-			if rw.ReadVersion != nil {
-				version = *rw.ReadVersion + 1
-			}
-			policyJSON, err := policyToJSON(rw.Value)
-			if err != nil {
-				logger.Warnf("failed to convert policy to JSON for namespace %s: %v", rw.Key, err)
-				continue
-			}
-			items = append(items, types.NamespacePolicyRecord{
-				Namespace:  string(rw.Key),
-				Version:    version,
-				PolicyJSON: policyJSON,
-			})
 		}
 	}
 	return items
+}
+
+// metaPolicyFromReadWrite converts one `_meta` read-write into a policy record.
+// It returns false for deletes (empty value) and values that cannot be encoded.
+func metaPolicyFromReadWrite(rw types.ReadWriteRecord) (types.NamespacePolicyRecord, bool) {
+	if len(rw.Key) == 0 || len(rw.Value) == 0 {
+		return types.NamespacePolicyRecord{}, false
+	}
+	var version uint64
+	if rw.ReadVersion != nil {
+		version = *rw.ReadVersion + 1
+	}
+	policyJSON, err := policyToJSON(rw.Value)
+	if err != nil {
+		logger.Warnf("failed to convert policy to JSON for namespace %s: %v", rw.Key, err)
+		return types.NamespacePolicyRecord{}, false
+	}
+	return types.NamespacePolicyRecord{
+		Namespace:  string(rw.Key),
+		Version:    version,
+		PolicyJSON: policyJSON,
+	}, true
 }
 
 // extractNamespaceData unmarshals the tx payload and returns one nsData per namespace,
