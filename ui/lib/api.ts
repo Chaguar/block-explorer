@@ -121,6 +121,7 @@ interface RestNamespacePolicy {
   version: number;
   policy: string;
   certificates: string[];
+  public_keys: string[];
   msp_ids: string[];
   endpoints: string[];
   hash_algorithm: string;
@@ -229,6 +230,7 @@ export interface NamespacePolicy {
   version: number;
   policy: string;
   certificates: string[];
+  public_keys: string[];
   msp_ids: string[];
   endpoints: string[];
   hash_algorithm: string;
@@ -329,6 +331,7 @@ const transformPolicy = (p: RestNamespacePolicy): NamespacePolicy => ({
   version: p.version,
   policy: p.policy ?? '',
   certificates: p.certificates ?? [],
+  public_keys: p.public_keys ?? [],
   msp_ids: p.msp_ids ?? [],
   endpoints: p.endpoints ?? [],
   hash_algorithm: p.hash_algorithm ?? '',
@@ -400,6 +403,11 @@ export const api = {
     }
 
     return transactions.slice(0, count);
+  },
+
+  getAllPolicies: async (): Promise<NamespacePolicy[]> => {
+    const res = await apiClient.get<RestPoliciesResponse>('/namespaces/policies');
+    return (res.data.policies ?? []).map(transformPolicy);
   },
 
   getPolicies: async (namespace: string): Promise<NamespacePolicy[]> => {

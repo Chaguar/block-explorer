@@ -19,6 +19,7 @@ import (
 	"github.com/Chaguar/common/api/committerpb"
 	"github.com/Chaguar/common/api/msppb"
 
+	"github.com/Chaguar/block-explorer/pkg/types"
 	"github.com/Chaguar/block-explorer/pkg/util"
 )
 
@@ -413,6 +414,105 @@ func TestParseTransactions(t *testing.T) {
 		assert.Equal(t, txID, parsedData.Transactions[0].TxID)
 		assert.Equal(t, committerpb.Status_COMMITTED, parsedData.Transactions[0].ValidationCode)
 		assert.Empty(t, parsedData.Transactions[0].Namespaces, "minimal record must have no namespace data")
+	})
+}
+
+func TestMetaNamespacePolicies(t *testing.T) {
+	t.Parallel()
+
+	metaTx := func(ns *applicationpb.TxNamespace) *common.Envelope {
+		return createEnvelope(t,
+			&common.ChannelHeader{Type: int32(common.HeaderType_ENDORSER_TRANSACTION), TxId: "tx_meta"},
+			marshalTx(t, &applicationpb.Tx{Namespaces: []*applicationpb.TxNamespace{ns}}),
+		)
+	}
+	parseOne := func(env *common.Envelope, status committerpb.Status) *types.ParsedBlockData {
+		parsed, _, err := Parse(buildBlock(t, blockSpec{
+			num:       1,
+			envelopes: []*common.Envelope{env},
+			statuses:  []committerpb.Status{status},
+		}))
+		require.NoError(t, err)
+		return parsed
+	}
+	policyValue := []byte("namespace-policy-bytes")
+
+	t.Run("committed creation yields version 0 and keeps the tx record", func(t *testing.T) {
+		t.Parallel()
+		parsed := parseOne(metaTx(&applicationpb.TxNamespace{
+			NsId: committerpb.MetaNamespaceID,
+			ReadWrites: []*applicationpb.ReadWrite{
+				{Key: []byte("basic"), Value: policyValue},
+			},
+		}), committerpb.Status_COMMITTED)
+
+		require.Len(t, parsed.Transactions, 1)
+		require.Len(t, parsed.Policies, 1)
+		assert.Equal(t, "basic", parsed.Policies[0].Namespace)
+		assert.Equal(t, uint64(0), parsed.Policies[0].Version)
+		expected, err := policyToJSON(policyValue)
+		require.NoError(t, err)
+		assert.JSONEq(t, string(expected), string(parsed.Policies[0].PolicyJSON))
+	})
+
+	t.Run("update bumps version to read_version + 1", func(t *testing.T) {
+		t.Parallel()
+		parsed := parseOne(metaTx(&applicationpb.TxNamespace{
+			NsId: committerpb.MetaNamespaceID,
+			ReadWrites: []*applicationpb.ReadWrite{
+				{Key: []byte("basic"), Value: policyValue, Version: util.Ptr(uint64(2))},
+			},
+		}), committerpb.Status_COMMITTED)
+
+		require.Len(t, parsed.Policies, 1)
+		assert.Equal(t, uint64(3), parsed.Policies[0].Version)
+	})
+
+	t.Run("aborted tx yields no policy", func(t *testing.T) {
+		t.Parallel()
+		parsed := parseOne(metaTx(&applicationpb.TxNamespace{
+			NsId: committerpb.MetaNamespaceID,
+			ReadWrites: []*applicationpb.ReadWrite{
+				{Key: []byte("basic"), Value: policyValue},
+			},
+		}), committerpb.Status_ABORTED_MVCC_CONFLICT)
+
+		assert.Len(t, parsed.Transactions, 1)
+		assert.Empty(t, parsed.Policies)
+	})
+
+	t.Run("empty value (delete) is ignored", func(t *testing.T) {
+		t.Parallel()
+		parsed := parseOne(metaTx(&applicationpb.TxNamespace{
+			NsId: committerpb.MetaNamespaceID,
+			ReadWrites: []*applicationpb.ReadWrite{
+				{Key: []byte("basic"), Value: nil, Version: util.Ptr(uint64(0))},
+			},
+		}), committerpb.Status_COMMITTED)
+
+		assert.Empty(t, parsed.Policies)
+	})
+
+	t.Run("blind writes on _meta are not policies", func(t *testing.T) {
+		t.Parallel()
+		parsed := parseOne(metaTx(&applicationpb.TxNamespace{
+			NsId:        committerpb.MetaNamespaceID,
+			BlindWrites: []*applicationpb.Write{{Key: []byte("basic"), Value: policyValue}},
+		}), committerpb.Status_COMMITTED)
+
+		assert.Empty(t, parsed.Policies)
+	})
+
+	t.Run("other namespaces are not policies", func(t *testing.T) {
+		t.Parallel()
+		parsed := parseOne(metaTx(&applicationpb.TxNamespace{
+			NsId: testNamespace,
+			ReadWrites: []*applicationpb.ReadWrite{
+				{Key: []byte("basic"), Value: policyValue},
+			},
+		}), committerpb.Status_COMMITTED)
+
+		assert.Empty(t, parsed.Policies)
 	})
 }
 

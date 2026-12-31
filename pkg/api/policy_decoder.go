@@ -31,6 +31,7 @@ type policyOuter struct {
 type decodedPolicy struct {
 	PolicyExpression string // e.g. "1-of(Org1MSP.peer)" or a channel config policy tree
 	Certificates     []string
+	PublicKeys       []string // PEM "PUBLIC KEY" blocks of namespace threshold rules
 	MspIDs           []string
 	Endpoints        []string
 	HashAlgorithm    string
@@ -55,6 +56,7 @@ func decodePolicy(policyBytes []byte) decodedPolicy {
 	text := string(inner)
 	result := decodedPolicy{
 		Certificates:  extractCerts(text),
+		PublicKeys:    namespacePolicyPublicKeys(parseNamespacePolicy(inner)),
 		MspIDs:        extractMspIDs(text),
 		Endpoints:     extractEndpoints(text),
 		HashAlgorithm: extractHashAlgorithm(text),

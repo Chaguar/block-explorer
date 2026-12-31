@@ -632,6 +632,11 @@ components:
           description: PEM-encoded X.509 certificates extracted from the policy bytes
           items:
             type: string
+        public_keys:
+          type: array
+          description: PEM-encoded public keys of a namespace threshold-signature rule
+          items:
+            type: string
         msp_ids:
           type: array
           items:
