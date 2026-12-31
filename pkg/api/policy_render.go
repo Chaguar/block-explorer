@@ -7,6 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/pem"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,6 +18,9 @@ import (
 
 	commonpb "github.com/hyperledger/fabric-protos-go-apiv2/common"
 	msppb "github.com/hyperledger/fabric-protos-go-apiv2/msp"
+
+	"github.com/Chaguar/committer/utils/signature"
+	"github.com/Chaguar/common/api/applicationpb"
 )
 
 // renderPolicyExpression tries known Fabric policy encodings and falls back to a
@@ -43,7 +49,77 @@ func renderPolicyExpression(inner []byte, dec decodedPolicy) string {
 		}
 	}
 
+	if expr := renderNamespacePolicy(parseNamespacePolicy(inner)); expr != "" {
+		return expr
+	}
+
 	return buildDecodedSummary(dec)
+}
+
+// parseNamespacePolicy decodes inner as an applicationpb.NamespacePolicy (the value stored
+// under a `_meta` key). It returns nil unless the bytes form a plausible rule, so that other
+// protobuf payloads that happen to be wire-compatible are not misreported: a threshold rule
+// must carry a known signature scheme and an MSP rule must itself be a SignaturePolicyEnvelope.
+func parseNamespacePolicy(inner []byte) *applicationpb.NamespacePolicy {
+	np := &applicationpb.NamespacePolicy{}
+	if err := proto.Unmarshal(inner, np); err != nil {
+		return nil
+	}
+
+	switch rule := np.Rule.(type) {
+	case *applicationpb.NamespacePolicy_ThresholdRule:
+		if !slices.Contains(signature.AllSchemes, strings.ToUpper(rule.ThresholdRule.GetScheme())) {
+			return nil
+		}
+		return np
+	case *applicationpb.NamespacePolicy_MspRule:
+		var spe commonpb.SignaturePolicyEnvelope
+		if err := proto.Unmarshal(rule.MspRule, &spe); err != nil || spe.Rule == nil || len(spe.Identities) == 0 {
+			return nil
+		}
+		return np
+	default:
+		return nil
+	}
+}
+
+// renderNamespacePolicy renders a readable expression for a namespace policy, or "" for nil.
+func renderNamespacePolicy(np *applicationpb.NamespacePolicy) string {
+	switch rule := np.GetRule().(type) {
+	case *applicationpb.NamespacePolicy_ThresholdRule:
+		expr := strings.ToUpper(rule.ThresholdRule.GetScheme()) + " threshold"
+		if key := rule.ThresholdRule.GetPublicKey(); len(key) > 0 {
+			expr += ", key: " + publicKeyFingerprint(key)
+		}
+		return expr
+	case *applicationpb.NamespacePolicy_MspRule:
+		var spe commonpb.SignaturePolicyEnvelope
+		if err := proto.Unmarshal(rule.MspRule, &spe); err != nil {
+			return ""
+		}
+		return renderSignaturePolicy(&spe)
+	default:
+		return ""
+	}
+}
+
+// namespacePolicyPublicKeys returns the PEM "PUBLIC KEY" block of a threshold rule, if present.
+func namespacePolicyPublicKeys(np *applicationpb.NamespacePolicy) []string {
+	keys := []string{}
+	if block, _ := pem.Decode(np.GetThresholdRule().GetPublicKey()); block != nil && block.Type == "PUBLIC KEY" {
+		keys = append(keys, strings.TrimSpace(string(pem.EncodeToMemory(block))))
+	}
+	return keys
+}
+
+// publicKeyFingerprint returns "SHA256:<hex>" of the DER key when key is PEM-encoded,
+// otherwise of the raw key bytes.
+func publicKeyFingerprint(key []byte) string {
+	if block, _ := pem.Decode(key); block != nil {
+		key = block.Bytes
+	}
+	sum := sha256.Sum256(key)
+	return "SHA256:" + hex.EncodeToString(sum[:])
 }
 
 func renderConfigTree(inner []byte) string {

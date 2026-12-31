@@ -409,6 +409,17 @@ All responses are JSON. CORS is enabled (`Access-Control-Allow-Origin: *`). Inte
 | `GET` | `/openapi.yaml` | OpenAPI 3.0 specification |
 | `GET` | `/docs` | Interactive Swagger UI |
 
+### Policies
+
+The explorer indexes every kind of namespace policy into the `namespace_policies` table:
+
+- **Channel config** — policies carried by `CONFIG` / `CONFIG_UPDATE` transactions (stored under namespace `_meta`).
+- **Namespace create/update** — ordinary application transactions that write to the reserved `_meta` namespace, where the key is the namespace ID (e.g. `0`, `basic`) and the value is the serialized namespace policy (as created by the `fxconfig` tool). Only `COMMITTED` transactions are indexed; empty values (deletes) are ignored. Versions follow the committer: a creation is version `0`, an update is `read_version + 1`. (The committer rejects blind writes on `_meta`, so only read-writes are considered.)
+
+`GET /namespaces/{namespace}/policies` and `GET /namespaces/policies` decode the stored bytes into a readable `policy` expression, plus `certificates`, `public_keys` (PEM `PUBLIC KEY` blocks of a threshold-signature rule), `msp_ids`, `endpoints` and `hash_algorithm`. For example, an ECDSA threshold rule renders as `ECDSA threshold, key: SHA256:<fingerprint>`. Unknown formats degrade to an empty expression and never produce an error.
+
+**Existing databases.** Migration `002_backfill_meta_namespace_policies.sql` rebuilds the missing rows from `tx_read_writes` (`ns_id = '_meta'`) when the explorer starts, with `ON CONFLICT DO NOTHING` and no re-streaming from the sidecar. Fresh installs are unaffected (the source tables are empty). Policies are decoded at read time, so no re-index is needed for decoder changes.
+
 ---
 
 ## Web UI

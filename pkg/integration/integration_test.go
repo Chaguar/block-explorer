@@ -8,6 +8,7 @@ package integration_test
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -106,12 +107,14 @@ type listBlocksBody struct {
 }
 
 type txSummary struct {
-	TxID       string    `json:"tx_id"`
-	ReadWrites []rwEntry `json:"read_writes"`
+	TxID           string    `json:"tx_id"`
+	ValidationCode string    `json:"validation_code"`
+	ReadWrites     []rwEntry `json:"read_writes"`
 }
 
 type rwEntry struct {
 	NsID string `json:"ns_id"`
+	Key  string `json:"key"` // hex-encoded
 }
 
 type blockDetailBody struct {
@@ -178,7 +181,7 @@ func assertJSON(ct *assert.CollectT, url string, dst any) {
 
 // TestExplorerWithCommitterTestNode is the main integration test.
 //
-// It mirrors scripts/test-live.sh exactly, covering all 12 REST smoke tests:
+// It mirrors scripts/test-live.sh exactly, covering all 13 REST smoke tests:
 //  1. GET /blocks/height
 //  2. GET /blocks?limit=5  — summary fields, block_size, created_at
 //  3. GET /blocks/0        — config block detail
@@ -192,6 +195,7 @@ func assertJSON(ct *assert.CollectT, url string, dst any) {
 // 10. GET /namespaces/_meta/policies
 // 11. GET /openapi.yaml
 // 12. GET /docs (Swagger UI)
+// 13. Committed `_meta` writes are indexed as namespace policies
 //
 //nolint:paralleltest // integration test: sequential by design.
 func TestExplorerWithCommitterTestNode(t *testing.T) {
@@ -243,10 +247,10 @@ func TestExplorerWithCommitterTestNode(t *testing.T) {
 }
 
 // startExplorerAndRunSmokeTests starts the explorer service in-process with cfg,
-// waits for it to be ready and ingest at least one block, then runs all 12 REST
+// waits for it to be ready and ingest at least one block, then runs all 13 REST
 // smoke sub-tests against it.  It is shared by the plaintext and TLS test variants.
 //
-//nolint:gocognit,maintidx // integration: 12-subtest coverage justifies complexity.
+//nolint:gocognit,maintidx // integration: 13-subtest coverage justifies complexity.
 func startExplorerAndRunSmokeTests(ctx context.Context, t *testing.T, cfg *config.Config, restPort int) {
 	t.Helper()
 
@@ -477,6 +481,51 @@ func startExplorerAndRunSmokeTests(ctx context.Context, t *testing.T, cfg *confi
 				strings.Contains(bodyStr, "redoc"),
 			"GET /docs body missing expected Swagger/OpenAPI/ReDoc content",
 		)
+	})
+
+	// ── Test 13: committed `_meta` writes are indexed as namespace policies ───
+	// Namespace create/update txs are ordinary txs writing key=<namespace> to `_meta`.
+	// Every such committed write seen in the first blocks must be served by
+	// GET /namespaces/{ns}/policies and listed by GET /namespaces/policies.
+	t.Run("13_meta_writes_indexed_as_policies", func(t *testing.T) {
+		var h blockHeightBody
+		requireJSON(t, base+"/blocks/height", &h)
+
+		want := map[string]struct{}{}
+		for blkN := range min(h.Height, 50) {
+			var blk blockDetailBody
+			requireJSON(t, fmt.Sprintf("%s/blocks/%d", base, blkN), &blk)
+			for _, tx := range blk.Transactions {
+				if tx.ValidationCode != "COMMITTED" {
+					continue
+				}
+				for _, rw := range tx.ReadWrites {
+					if rw.NsID != "_meta" {
+						continue
+					}
+					key, err := hex.DecodeString(rw.Key)
+					require.NoError(t, err)
+					want[string(key)] = struct{}{}
+				}
+			}
+		}
+		if len(want) == 0 {
+			t.Skip("no committed _meta writes in the test workload")
+		}
+
+		var all namespacePoliciesBody
+		requireJSON(t, base+"/namespaces/policies", &all)
+		listed := map[string]struct{}{}
+		for _, p := range all.Policies {
+			listed[p.Namespace] = struct{}{}
+		}
+
+		for ns := range want {
+			var body namespacePoliciesBody
+			requireJSON(t, base+"/namespaces/"+ns+"/policies", &body)
+			require.NotEmpty(t, body.Policies, "no policies returned for namespace %q", ns)
+			require.Contains(t, listed, ns, "namespace %q missing from GET /namespaces/policies", ns)
+		}
 	})
 }
 

@@ -12,28 +12,29 @@ import { MetricCard } from '@/components/explorer/MetricCard';
 import { EmptyState } from '@/components/explorer/EmptyState';
 
 export default function PoliciesPage() {
-  const [searchQuery, setSearchQuery] = useState('_meta');
+  const [searchQuery, setSearchQuery] = useState('');
   const [policies, setPolicies] = useState<NamespacePolicy[]>([]);
+  const [namespaces, setNamespaces] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeNamespace, setActiveNamespace] = useState('_meta');
+  // Empty string means "all namespaces" (GET /namespaces/policies).
+  const [activeNamespace, setActiveNamespace] = useState('');
   const [expandedPolicies, setExpandedPolicies] = useState<Set<string>>(new Set());
 
-  const handleSearch = useCallback(async (namespaceArg?: string) => {
-    const namespace = (namespaceArg ?? searchQuery).trim();
-    if (!namespace) {
-      return;
-    }
+  const loadPolicies = useCallback(async (namespaceArg: string) => {
+    const namespace = namespaceArg.trim();
 
     setLoading(true);
     setError(null);
     setActiveNamespace(namespace);
 
     try {
-      const nextPolicies = await api.getPolicies(namespace);
-      setPolicies(nextPolicies);
-      if (nextPolicies.length === 0) {
-        setError('No policies found for this namespace.');
+      if (namespace) {
+        setPolicies(await api.getPolicies(namespace));
+      } else {
+        const all = await api.getAllPolicies();
+        setPolicies(all);
+        setNamespaces(Array.from(new Set(all.map((p) => p.namespace))).sort());
       }
     } catch (err) {
       setPolicies([]);
@@ -42,13 +43,20 @@ export default function PoliciesPage() {
     } finally {
       setLoading(false);
     }
-  }, [searchQuery]);
+  }, []);
 
   useEffect(() => {
-    const namespace = new URLSearchParams(window.location.search).get('namespace') || '_meta';
+    const namespace = new URLSearchParams(window.location.search).get('namespace') ?? '';
     setSearchQuery(namespace);
-    void handleSearch(namespace);
-  }, [handleSearch]);
+    void loadPolicies(namespace);
+    if (namespace) {
+      // Populate the quick-filter chips from the list-all endpoint.
+      api
+        .getAllPolicies()
+        .then((all) => setNamespaces(Array.from(new Set(all.map((p) => p.namespace))).sort()))
+        .catch((err) => console.error(err));
+    }
+  }, [loadPolicies]);
 
   const togglePolicyExpansion = (key: string) => {
     setExpandedPolicies((prev) => {
@@ -67,7 +75,7 @@ export default function PoliciesPage() {
       <section className="grid gap-4 md:grid-cols-3">
         <MetricCard
           title="Active namespace"
-          value={activeNamespace}
+          value={activeNamespace || 'All namespaces'}
           subtitle="Namespace currently queried against the live policies endpoint."
           icon={Shield}
           accent="amber"
@@ -75,13 +83,13 @@ export default function PoliciesPage() {
         <MetricCard
           title="Returned rows"
           value={policies.length}
-          subtitle="Policy rows returned for the selected namespace."
+          subtitle="Policy rows returned for the current selection."
           icon={FileStack}
           accent="blue"
         />
         <MetricCard
           title="Backend route"
-          value="/namespaces/{namespace}/policies"
+          value={activeNamespace ? '/namespaces/{namespace}/policies' : '/namespaces/policies'}
           subtitle="The UI renders the backend’s native readable policy payload."
           icon={ServerCog}
           accent="emerald"
@@ -98,31 +106,31 @@ export default function PoliciesPage() {
               <SearchInput
                 value={searchQuery}
                 onChange={setSearchQuery}
-                placeholder="Enter namespace (e.g. _meta or 0)..."
+                placeholder="Enter namespace, or leave empty for all..."
                 className="flex-1"
                 onKeyPress={(e) => {
                   if (e.key === 'Enter') {
-                    void handleSearch();
+                    void loadPolicies(searchQuery);
                   }
                 }}
               />
-              <Button onClick={() => void handleSearch()} disabled={!searchQuery.trim() || loading}>
+              <Button onClick={() => void loadPolicies(searchQuery)} disabled={loading}>
                 {loading ? 'Searching...' : 'Search'}
               </Button>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {['_meta', '0'].map((namespace) => (
+              {['', ...namespaces].map((namespace) => (
                 <Button
-                  key={namespace}
-                  variant={searchQuery === namespace ? 'primary' : 'outline'}
+                  key={namespace || '__all__'}
+                  variant={activeNamespace === namespace ? 'primary' : 'outline'}
                   size="sm"
                   onClick={() => {
                     setSearchQuery(namespace);
-                    void handleSearch(namespace);
+                    void loadPolicies(namespace);
                   }}
                 >
-                  {namespace}
+                  {namespace || 'All'}
                 </Button>
               ))}
             </div>
@@ -135,7 +143,7 @@ export default function PoliciesPage() {
       {!loading && error ? (
         <Card>
           <CardContent className="py-12">
-            <EmptyState icon={Shield} title="No policy rows found" description={error} />
+            <EmptyState icon={Shield} title="Could not load policies" description={error} />
           </CardContent>
         </Card>
       ) : null}
@@ -145,8 +153,12 @@ export default function PoliciesPage() {
           <CardContent className="py-12">
             <EmptyState
               icon={Search}
-              title="Search a namespace"
-              description="Try `_meta` for channel policy metadata or `0` for ledger namespace data if available."
+              title="No policy rows found"
+              description={
+                activeNamespace
+                  ? `No policies found for namespace "${activeNamespace}".`
+                  : 'No namespace policies have been indexed yet.'
+              }
             />
           </CardContent>
         </Card>
@@ -181,6 +193,12 @@ export default function PoliciesPage() {
                       <div>
                         <span className="text-[#858585]">Certificates: </span>
                         <span className="text-[#e8e8e8]">{policy.certificates.length}</span>
+                      </div>
+                    ) : null}
+                    {policy.public_keys.length > 0 ? (
+                      <div>
+                        <span className="text-[#858585]">Public keys: </span>
+                        <span className="text-[#e8e8e8]">{policy.public_keys.length}</span>
                       </div>
                     ) : null}
                   </div>
@@ -223,6 +241,19 @@ export default function PoliciesPage() {
                         {policy.policy}
                       </pre>
                     </div>
+
+                    {policy.public_keys.length > 0 ? (
+                      <div>
+                        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[#858585]">Public keys ({policy.public_keys.length})</p>
+                        <div className="max-h-48 overflow-y-auto space-y-2">
+                          {policy.public_keys.map((key, i) => (
+                            <pre key={i} className="whitespace-pre-wrap break-all rounded-md border border-[#606060] bg-[#3c3c3c] p-3 text-[10px] font-mono leading-4 text-[#858585]">
+                              {key}
+                            </pre>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
 
                     {policy.certificates.length > 0 ? (
                       <div>

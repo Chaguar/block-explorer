@@ -216,6 +216,7 @@ type NamespacePolicyRow struct {
 	Version       int64    `json:"version"`
 	Policy        string   `json:"policy"`
 	Certificates  []string `json:"certificates"`
+	PublicKeys    []string `json:"public_keys"`
 	MspIDs        []string `json:"msp_ids"`
 	Endpoints     []string `json:"endpoints"`
 	HashAlgorithm string   `json:"hash_algorithm"`

@@ -223,7 +223,8 @@ func handleTx(
 	applyChannelHeaderFields(&meta, chdr)
 	extractCreatorInfo(&meta, pl)
 	extractChaincodeData(&meta, pl)
-	return parseTxRecord(meta, pl), nil, nil
+	rec := parseTxRecord(meta, pl)
+	return rec, extractMetaPolicies(rec), nil
 }
 
 // applyChannelHeaderFields populates txMeta fields derived from the channel header.
@@ -513,6 +514,55 @@ func extractConfigTxPolicy(data []byte) ([]types.NamespacePolicyRecord, bool) {
 			Version:    configTx.Version,
 			PolicyJSON: policyJSON,
 		},
+	}, true
+}
+
+// extractMetaPolicies derives namespace policy records from the `_meta` namespace writes of a
+// COMMITTED transaction. Namespace create/update transactions are ordinary application
+// transactions (not CONFIG) that write the serialized policy under key = namespace ID.
+//
+// Only ReadWrites are considered: the committer rejects blind writes on `_meta`
+// (MALFORMED_BLIND_WRITES_NOT_ALLOWED), so a committed tx never carries them.
+// Versioning mirrors the committer: a creation (no read version) is stored at version 0 and an
+// update at read_version + 1. Empty values (deletes) are skipped.
+func extractMetaPolicies(rec *types.TxRecord) []types.NamespacePolicyRecord {
+	if rec == nil || rec.ValidationCode != committerpb.Status_COMMITTED {
+		return nil
+	}
+
+	var items []types.NamespacePolicyRecord
+	for _, ns := range rec.Namespaces {
+		if ns.NsID != committerpb.MetaNamespaceID {
+			continue
+		}
+		for _, rw := range ns.ReadWrites {
+			if item, ok := metaPolicyFromReadWrite(rw); ok {
+				items = append(items, item)
+			}
+		}
+	}
+	return items
+}
+
+// metaPolicyFromReadWrite converts one `_meta` read-write into a policy record.
+// It returns false for deletes (empty value) and values that cannot be encoded.
+func metaPolicyFromReadWrite(rw types.ReadWriteRecord) (types.NamespacePolicyRecord, bool) {
+	if len(rw.Key) == 0 || len(rw.Value) == 0 {
+		return types.NamespacePolicyRecord{}, false
+	}
+	var version uint64
+	if rw.ReadVersion != nil {
+		version = *rw.ReadVersion + 1
+	}
+	policyJSON, err := policyToJSON(rw.Value)
+	if err != nil {
+		logger.Warnf("failed to convert policy to JSON for namespace %s: %v", rw.Key, err)
+		return types.NamespacePolicyRecord{}, false
+	}
+	return types.NamespacePolicyRecord{
+		Namespace:  string(rw.Key),
+		Version:    version,
+		PolicyJSON: policyJSON,
 	}, true
 }
 
